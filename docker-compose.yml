@@ -1,0 +1,74 @@
+
+services:
+
+  # Backend FastAPI
+  api:
+    build: ./api
+    container_name: medai_api
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    depends_on:
+      - postgres
+      - qdrant
+      - redis
+    networks:
+      - medai_network
+
+  # Frontend Vite
+  frontend:
+    build: ./frontend
+    container_name: medai_frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api
+    networks:
+      - medai_network
+
+  # PostgreSQL
+  postgres:
+    image: postgres:16
+    container_name: medai_postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - medai_network
+
+  # Qdrant
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: medai_qdrant
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks:
+      - medai_network
+
+  # Redis
+  redis:
+    image: redis:7-alpine
+    container_name: medai_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - medai_network
+
+volumes:
+  postgres_data:
+  qdrant_data:
+  redis_data:
+
+networks:
+  medai_network:
+    driver: bridge
