@@ -5,3 +5,4 @@ pydantic-settings
 python-dotenv
 sqlalchemy
 psycopg[binary]
+qdrant-client>=1.13.0,<2

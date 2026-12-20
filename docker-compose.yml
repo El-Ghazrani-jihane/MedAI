@@ -9,6 +9,8 @@ services:
       - "8000:8000"
     env_file:
       - .env
+    environment:
+      QDRANT_URL: http://qdrant:6333
     depends_on:
       - postgres
       - qdrant
@@ -47,11 +49,50 @@ services:
     image: qdrant/qdrant:latest
     container_name: medai_qdrant
     ports:
-      - "6333:6333"
+      - "127.0.0.1:6333:6333"
     volumes:
       - qdrant_data:/qdrant/storage
     networks:
       - medai_network
+      - rag_network
+
+  # Ingestion/recherche des PDF : déclenchée manuellement, hors du serveur API.
+  knowledge:
+    profiles: ["rag"]
+    build:
+      context: ./api
+      dockerfile: Dockerfile.knowledge
+    image: medai-knowledge:local
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_KNOWLEDGE_COLLECTION: ${QDRANT_KNOWLEDGE_COLLECTION:-medai_knowledge_v1}
+      QDRANT_PROTOCOL_COLLECTION: ${QDRANT_PROTOCOL_COLLECTION:-medai_protocols_v1}
+      BGE_MODEL_PATH: /models/bge-m3
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+    volumes:
+      - ./docs:/docs:ro
+      - ./data/knowledge:/data/knowledge
+      - bge_model:/models:ro
+    depends_on:
+      - qdrant
+    networks:
+      - rag_network
+
+  # Téléchargement explicite du modèle seulement ; aucun PDF ni .env monté.
+  knowledge-model:
+    profiles: ["rag"]
+    image: medai-knowledge:local
+    build:
+      context: ./api
+      dockerfile: Dockerfile.knowledge
+    environment:
+      BGE_MODEL_PATH: /models/bge-m3
+    volumes:
+      - bge_model:/models
+    networks:
+      - model_download_network
+    command: ["download-model"]
 
   # Redis
   redis:
@@ -68,7 +109,14 @@ volumes:
   postgres_data:
   qdrant_data:
   redis_data:
+  bge_model:
 
 networks:
   medai_network:
+    driver: bridge
+
+
+  rag_network:
+    internal: true
+  model_download_network:
     driver: bridge

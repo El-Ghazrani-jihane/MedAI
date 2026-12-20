@@ -1,0 +1,14 @@
+FROM python:3.12-slim
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    tesseract-ocr tesseract-ocr-eng tesseract-ocr-fra tesseract-ocr-ara \
+    && rm -rf /var/lib/apt/lists/*
+# Version CPU : évite de télécharger toutes les dépendances CUDA sur Docker Desktop.
+RUN pip install --no-cache-dir torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+COPY requirements-knowledge.txt .
+RUN pip install --no-cache-dir -r requirements-knowledge.txt
+COPY app/ ./app/
+COPY tests/ ./tests/
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HF_HUB_DISABLE_TELEMETRY=1
+ENTRYPOINT ["python", "-m", "app.knowledge.cli"]
+CMD ["--help"]

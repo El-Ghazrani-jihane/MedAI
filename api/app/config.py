@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     QDRANT_PORT: int
     QDRANT_URL: str
     QDRANT_COLLECTION: str
+    QDRANT_KNOWLEDGE_COLLECTION: str = "medai_knowledge_v1"
+    QDRANT_PROTOCOL_COLLECTION: str = "medai_protocols_v1"
 
     # Redis
     REDIS_HOST: str

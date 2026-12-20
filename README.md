@@ -22,3 +22,6 @@ Le système repose sur une architecture déterministe et sécurisée (Guardrails
 ## Équipe du projet
 - Tasnim Chaoui
 - Jihane El Ghazrani
+
+## Sprint 2 — Qdrant
+Voir [QDRANT_SPRINT2.md](QDRANT_SPRINT2.md) pour la procédure locale d’ingestion et de recherche hybride.
