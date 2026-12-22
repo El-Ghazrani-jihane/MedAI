@@ -38,14 +38,14 @@ def sparse(v: dict) -> models.SparseVector:
     return models.SparseVector(indices=v["indices"], values=v["values"])
 
 
-def upsert_documents(db: QdrantClient, rows: list[dict], vectors: list[dict]) -> None:
+def upsert_documents(db: QdrantClient, rows: list[dict], vectors: list[dict], *, ifrc_sha: str | None = None) -> None:
     points = []
     for row, vector in zip(rows, vectors, strict=True):
         payload = row["payload"]
         if payload.get("status") != "unreviewed" or payload.get("clinical_use") is not False:
             raise ValueError("Le corpus documentaire contient uniquement des blocs non validés")
         points.append(models.PointStruct(id=row["id"], vector={"dense": vector["dense"],
-                                         "sparse": sparse(vector)}, payload={**payload, **catalog_fields(payload)}))
+                                         "sparse": sparse(vector)}, payload={**payload, **catalog_fields(payload, ifrc_sha)}))
     db.upsert(collection_name=KNOWLEDGE, points=points, wait=True)
 
 
@@ -103,14 +103,14 @@ def document_records(db: QdrantClient, conditions: list):
             break
 
 
-def enrich_documents(db: QdrantClient) -> dict:
+def enrich_documents(db: QdrantClient, *, ifrc_sha: str | None = None) -> dict:
     """Migration des métadonnées seulement ; les vecteurs et IDs restent intacts."""
     ensure_collection(db, KNOWLEDGE)
     groups = defaultdict(list)
     classified = 0
     total = 0
     for hit in document_records(db, document_conditions()):
-        fields = catalog_fields(hit.payload)
+        fields = catalog_fields(hit.payload, ifrc_sha)
         groups[json.dumps(fields, sort_keys=True)].append(hit.id)
         total += 1
         classified += bool(fields["review_keys"])

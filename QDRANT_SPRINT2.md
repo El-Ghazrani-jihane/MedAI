@@ -47,19 +47,92 @@ Sans candidat correspondant, la recherche s'arrête sans repli. Sans
 pages et empreintes, avec les candidats grand public séparés des références
 contextuelles. Une page candidate n'est pas un passage cliniquement validé.
 Les étapes restent vides et l'approbation nulle. Brûlure et AVC nécessitent
-encore une source grand public adaptée ; les autres dossiers doivent aussi
+encore une adaptation grand public validée ; les autres dossiers doivent aussi
 être complétés et validés. Aucun point clinique n'est ajouté à
 `medai_protocols_v1`.
 
-Le PDF IFRC initial est illisible. Remplacer localement le fichier par une
-copie valide autorisée, portant le même nom dans `docs/`.
+## Intégrer la troisième source : IFRC 2025
+
+La copie initiale a des erreurs binaires de décodage et reste bloquée.
+L'édition officielle anglaise comporte 594 pages PDF. Le script PowerShell
+télécharge uniquement le PDF officiel sur le poste, puis demande au service
+knowledge de vérifier la pagination, les six repères et le décodage du texte
+hors ligne avant de remplacer le fichier dans `docs/`. Une copie de l'ancien
+fichier est sauvegardée dans `data/knowledge/` (ignoré par Git).
+Aucune donnée de santé ni aucun secret n'est envoyé.
+
 Source officielle :
 https://www.ifrc.org/document/ifrc-international-first-aid-resuscitation-and-education-guidelines-2025
 
-Puis relancer `extract` et `index` sans `--allow-partial`. Le pipeline
-réutilise les embeddings des chunks identiques déjà indexés. La nouvelle
-version IFRC devra encore être relue et ajoutée au catalogue avant d'être
-accessible aux recherches ciblées.
+Depuis la racine de MedAI, après `git pull` sur la branche et reconstruction :
+
+```powershell
+docker compose --profile rag build knowledge
+.\scripts\prepare-ifrc.ps1
+docker compose --profile rag run --rm knowledge extract
+docker compose --profile rag run --rm knowledge index
+docker compose --profile rag run --rm knowledge review
+docker compose --profile rag run --rm knowledge audit
+```
+
+Si l'exécution des scripts PowerShell est bloquée, télécharger le fichier
+anglais via la page officielle et le placer manuellement dans `docs/` sous
+le nom exact `IFRC International First Aid, Resuscitation and Education Guidelines 2025.pdf`,
+après sauvegarde de l'ancien fichier. Vérifier avant extraction :
+
+```powershell
+docker compose --profile rag run --rm --no-deps knowledge verify-ifrc
+```
+
+La vérification est structurelle, pas une signature de l'éditeur. L'empreinte
+SHA-256 de la copie locale est fixée par le manifeste après extraction. Il
+n'est pas nécessaire de redéployer le modèle ni de supprimer les volumes.
+L'extraction traite les trois PDF, mais `index` ne recalcule que les chunks
+manquants ou incompatibles. L'IFRC contient de nombreuses pages ; la nouvelle
+indexation CPU peut être longue. Si interrompue, la même commande reprend
+les points manquants.
+
+Le catalogue `s2-review-2` ajoute les plages de pages du sommaire officiel :
+
+| Scénario | Pages PDF IFRC |
+| --- | --- |
+| Inconscience | 152–157 |
+| Arrêt cardiaque (adolescent/adulte) | 158–185 |
+| Étouffement | 238–244 |
+| Hémorragie | 256–266 |
+| Brûlure | 288–298 |
+| AVC | 366–375 |
+
+L'IFRC vise les concepteurs de programmes et les formateurs. Ses chapitres
+sont classés comme `referentiel`, et non comme consignes grand public.
+Ils contiennent des contextes, variantes et données de recherche à relire.
+Exemple de recherche documentaire ciblée pour préparer la fiche AVC :
+
+```powershell
+docker compose --profile rag run --rm knowledge search "AVC chez un adulte" --issuer IFRC --scenario avc --review-audience referentiel --limit 3
+```
+
+Les références IFRC sont séparées dans `evidence_reference_only` des
+dossiers de relecture. Elles ne remplissent pas automatiquement les critères
+de validation grand public et ne deviennent jamais des protocoles médicaux.
+
+### Contrôler l'avancement sans embeddings
+
+```powershell
+docker compose --profile rag run --rm knowledge audit
+```
+
+Le rapport `data/knowledge/audit.json` indique l'état des extractions, les
+points par source et empreinte, la présence des identifiants du manifeste
+courant et la couverture documentaire des six scénarios par public.
+`index_state: indexed` signifie que les IDs et métadonnées contrôlés sont
+présents, pas que le corpus est médicalement valide. Examiner aussi
+`manifest_complete`. Aucun LLM ou modèle d'embedding n'est chargé pour
+cette commande. Les brouillons et rapports restent non cliniques.
+
+Ne pas ajouter les PDF téléchargés ni leurs copies/extractions à un commit
+sans vérifier les droits ; la publication IFRC autorise la copie non
+commerciale avec attribution (p. 2 de l'édition officielle).
 
 ## Architecture
 
@@ -189,7 +262,8 @@ ni les protocoles.
 Les tests couvrent l'extraction d'un PDF synthétique, les IDs reproductibles,
 le blocage d'un corpus incomplet, la fusion hybride sur Qdrant en mémoire
 avec embeddings synthétiques, les filtres et l'isolation des fiches validées,
-l'enrichissement sans modification des vecteurs, la reprise de l'indexation
+l'enrichissement sans modification des vecteurs, la reprise de l'indexation,
+l'identification structurelle IFRC sur un PDF synthétique, l'audit des IDs
 et l'export de dossiers de relecture non cliniques.
 Ils ne remplacent pas les tests avec le véritable modèle, les six scénarios,
 les langues, les requêtes ambiguës et l'expertise secouriste.

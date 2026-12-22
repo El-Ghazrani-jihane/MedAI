@@ -8,6 +8,7 @@ from pathlib import Path
 
 def index(output: Path, docs: Path, allow_partial: bool) -> None:
     from app.knowledge.extraction import sha256
+    from app.knowledge.ifrc_source import extracted_ifrc_digest
     from app.services.embedding_service import BGEEmbedder
     from app.services import qdrant_service as q
 
@@ -21,6 +22,7 @@ def index(output: Path, docs: Path, allow_partial: bool) -> None:
     for digest, filename in sources.items():
         if sha256(docs / filename) != digest:
             raise RuntimeError(f"{filename} a changé : relancer extract.")
+    ifrc_sha = extracted_ifrc_digest(docs, manifest)
     if manifest["chunk_count"] == 0:
         raise RuntimeError("Aucun chunk indexable.")
     rows = [json.loads(line) for line in chunks.read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -28,7 +30,8 @@ def index(output: Path, docs: Path, allow_partial: bool) -> None:
         raise RuntimeError("Nombre ou identifiants de chunks incohérents.")
     for row in rows:
         p = row["payload"]
-        if p.get("source_sha256") not in sources or p.get("status") != "unreviewed" or p.get("clinical_use") is not False:
+        if (p.get("source_sha256") not in sources or p.get("source") != sources[p["source_sha256"]]
+                or p.get("status") != "unreviewed" or p.get("clinical_use") is not False):
             raise RuntimeError("Le corpus ne peut contenir que les sources documentaires non validées.")
     db = q.client()
     q.ensure_collection(db, q.KNOWLEDGE)
@@ -39,10 +42,10 @@ def index(output: Path, docs: Path, allow_partial: bool) -> None:
     for start in range(0, len(pending), 4):
         batch = pending[start:start + 4]
         vectors = model.encode([row["payload"]["section"] + "\n" + row["payload"]["text"] for row in batch])
-        q.upsert_documents(db, batch, vectors)
+        q.upsert_documents(db, batch, vectors, ifrc_sha=ifrc_sha)
         if start % 40 == 0 or start + 4 >= len(pending):
             print(f"Nouveaux points indexés : {min(start + 4, len(pending))}/{len(pending)}", flush=True)
-    print(json.dumps(q.enrich_documents(db), ensure_ascii=False))
+    print(json.dumps(q.enrich_documents(db, ifrc_sha=ifrc_sha), ensure_ascii=False))
     print("Indexation terminée ; corpus non validé. Les anciennes versions ne sont pas supprimées automatiquement.")
 
 
@@ -72,11 +75,17 @@ def run() -> None:
     sub.add_parser("init")
     sub.add_parser("status")
     sub.add_parser("download-model")
+    verify = sub.add_parser("verify-ifrc", help="Vérifie le PDF IFRC local avant remplacement")
+    verify.add_argument("--file", type=Path)
+    sub.add_parser("audit", help="Bilan documentaire sans embeddings")
     args = parser.parse_args()
 
     if args.command == "extract":
         from app.knowledge.extraction import extract_all
         extract_all(args.docs, args.output, allow_partial=args.allow_partial, ocr=args.ocr)
+    elif args.command == "verify-ifrc":
+        from app.knowledge.ifrc_source import IFRC_FILENAME, verify_ifrc
+        print(json.dumps(verify_ifrc(args.file or args.docs / IFRC_FILENAME, full=True), indent=2))
     elif args.command == "download-model":
         from app.services.embedding_service import download_model
         download_model()
@@ -94,7 +103,14 @@ def run() -> None:
                 print(f"{collection}: " + (str(db.count(collection, exact=True).count) + " points"
                       if db.collection_exists(collection) else "absente"))
         elif args.command == "enrich":
-            print(json.dumps(q.enrich_documents(db), ensure_ascii=False, indent=2))
+            from app.knowledge.ifrc_source import extracted_ifrc_digest
+            manifest_path = args.output / "manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
+            print(json.dumps(q.enrich_documents(db, ifrc_sha=extracted_ifrc_digest(args.docs, manifest)),
+                             ensure_ascii=False, indent=2))
+        elif args.command == "audit":
+            from app.knowledge.review import audit
+            print(json.dumps(audit(db, args.output), ensure_ascii=False, indent=2))
         elif args.command == "review":
             from app.knowledge.review import export_review
             print(json.dumps(export_review(db, args.drafts, args.output / "review",

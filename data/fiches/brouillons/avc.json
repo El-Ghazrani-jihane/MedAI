@@ -10,7 +10,7 @@
   "clinical_use": false,
   "approval": null,
   "steps": [],
-  "review_note": "Aucune page grand public spécifique identifiée dans les deux PDF lisibles. Référentiel adapté indispensable.",
+  "review_note": "Aucune page grand public spécifique identifiée dans les deux PDF lisibles. Référentiel adapté indispensable. Chapitre IFRC 366–375 : référence documentaire à adapter par un formateur après ingestion du PDF officiel.",
   "required_review": [
     "sources et autorisations de réutilisation",
     "critères et limites de reconnaissance",

@@ -4,8 +4,11 @@ Les règles sont liées au SHA-256 exact de chaque PDF et à sa pagination physi
 Une autre édition doit être reclassée. Aucune classification automatique de gestes.
 """
 from collections import defaultdict
+import re
 
-CATALOG_VERSION = "s2-review-1"
+from app.knowledge.ifrc_source import IFRC_SECTIONS, IFRC_FILENAME
+
+CATALOG_VERSION = "s2-review-2"
 SCENARIOS = {
     "arret_cardiaque": "Arrêt cardiaque",
     "etouffement": "Étouffement",
@@ -14,7 +17,7 @@ SCENARIOS = {
     "inconscience": "Inconscience",
     "avc": "AVC",
 }
-AUDIENCES = ("grand_public", "secouristes_formes")
+AUDIENCES = ("grand_public", "secouristes_formes", "referentiel")
 FOCUSES = ("reconnaissance", "guidage", "evaluation", "contexte")
 ERC_SHA = "b5a39510ef33ecacd94591bc01c179ed4aaf5fcb3f0a3a9edaf5968aca2e5afb"
 CICR_SHA = "b7a3434f29dd08674ff7a267e6d06628df9e090606f1fb46e3a93568a13d4d34"
@@ -53,9 +56,18 @@ def review_key(scenario: str, audience: str, focus: str | None = None) -> str:
     return f"{scenario}|{audience}|{focus or 'all'}"
 
 
-def catalog_fields(payload: dict) -> dict:
+def catalog_fields(payload: dict, ifrc_sha: str | None = None) -> dict:
     """Ajoute des étiquettes de revue, pas des étiquettes de validation clinique."""
     entries = _BY_PAGE.get((payload.get("source_sha256"), payload.get("issuer"), payload.get("page")), [])
+    # L'IFRC est destiné aux concepteurs/formateurs. Il n'est pas assimilé
+    # aux consignes grand public. L'empreinte est vérifiée par le CLI.
+    if (ifrc_sha and re.fullmatch(r"[0-9a-f]{64}", ifrc_sha)
+            and payload.get("source_sha256") == ifrc_sha
+            and payload.get("issuer") == "IFRC" and payload.get("source") == IFRC_FILENAME):
+        page = payload.get("page")
+        if isinstance(page, int):
+            entries = [("referentiel", "referentiel_ifrc", topic, "contexte")
+                       for topic, (start, end, _) in IFRC_SECTIONS.items() if start <= page <= end]
     keys = set()
     for audience, _, scenario, focus in entries:
         keys.add(review_key(scenario, audience))

@@ -7,7 +7,9 @@ from uuid import uuid4
 from qdrant_client import QdrantClient, models
 
 from app.knowledge.review_catalog import ERC_SHA, CICR_SHA, SCENARIOS, catalog_fields
-from app.knowledge.review import export_review
+from app.knowledge.review import export_review, audit
+from app.knowledge.ifrc_source import IFRC_FILENAME
+from app.knowledge.extraction import sha256
 from app.services import qdrant_service as q
 
 
@@ -91,6 +93,56 @@ class ReviewCatalogTests(unittest.TestCase):
                                                         "steps": ["unsafe"]}))
             with self.assertRaises(ValueError):
                 export_review(self.db, drafts, root / "review", "avc")
+
+
+    def test_ifrc_reference_separate_and_audit(self):
+        digest = "a" * 64
+        ifrc = row(366, "IFRC", digest)
+        ifrc["payload"]["source"] = IFRC_FILENAME
+        stale = row(366, "IFRC", "b" * 64)
+        stale["payload"]["source"] = IFRC_FILENAME
+        missing = row(288, "IFRC", digest)
+        missing["payload"]["source"] = IFRC_FILENAME
+        erc = row(23)
+        self.add_legacy([ifrc, stale, erc])
+        q.enrich_documents(self.db, ifrc_sha=digest)
+        self.assertEqual(q.search_documents(self.db, VECTOR, scenario="avc"), [])
+        hits = q.search_documents(self.db, VECTOR, scenario="avc", audience="referentiel")
+        self.assertEqual([str(h.id) for h in hits], [ifrc["id"]])
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder)
+            rows = [ifrc, missing, erc]
+            chunks = output / "chunks.jsonl"
+            chunks.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+            (output / "manifest.json").write_text(json.dumps({
+                "complete": True, "chunk_count": len(rows), "chunks_sha256": sha256(chunks)
+            }), encoding="utf-8")
+            result = audit(self.db, output)
+            self.assertEqual(result["knowledge_points"], 3)
+            self.assertEqual(result["expected_manifest_points"], 3)
+            self.assertEqual(result["present_manifest_points"], 2)
+            self.assertEqual(result["missing_manifest_points"], 1)
+            self.assertEqual(result["index_state"], "incomplete")
+            self.assertEqual(result["protocol_points"], 0)
+            self.assertEqual(result["scenario_coverage"]["avc"]["referentiel"], 1)
+            self.assertEqual(result["scenario_coverage"]["avc"]["grand_public"], 0)
+            self.assertFalse(result["clinical_use"])
+            self.assertTrue((output / "audit.json").exists())
+            q.upsert_documents(self.db, [missing], [VECTOR], ifrc_sha=digest)
+            self.assertEqual(audit(self.db, output)["index_state"], "indexed")
+            drafts = output / "drafts"
+            drafts.mkdir()
+            (drafts / "avc.json").write_text(json.dumps({"scenario": "avc", "status": "draft",
+                "clinical_use": False, "steps": [], "approval": None}), encoding="utf-8")
+            report = export_review(self.db, drafts, output / "review", "avc")
+            self.assertEqual(report["avc"]["state"], "reference_only_to_adapt")
+            self.assertEqual(report["avc"]["reference_candidates"], 1)
+            result = json.loads((output / "review" / "avc.json").read_text())
+            self.assertEqual(result["evidence_public"], [])
+            self.assertFalse(result["clinical_use"])
+            self.assertEqual(result["steps"], [])
+        q.enrich_documents(self.db)
+        self.assertEqual(q.search_documents(self.db, VECTOR, scenario="avc", audience="referentiel"), [])
 
 
 if __name__ == "__main__":

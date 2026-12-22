@@ -98,6 +98,9 @@ def extract_source(source: Path, output: Path, *, ocr: bool = False) -> dict:
     pymupdf.TOOLS.mupdf_display_warnings(False)
     pymupdf.TOOLS.mupdf_warnings(reset=True)
     try:
+        if issuer == "IFRC":
+            from app.knowledge.ifrc_source import verify_ifrc
+            verify_ifrc(source)
         with pymupdf.open(source) as doc, temp.open("w", encoding="utf-8") as stream:
             if doc.is_encrypted:
                 raise ValueError("PDF protégé")
