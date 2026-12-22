@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "fiche_id": "hemorragie_adulte_v1",
+  "scenario": "hemorragie",
+  "title": "Hémorragie externe",
+  "audience": "grand_public",
+  "victim_group": "adulte",
+  "version": "draft-1",
+  "status": "draft",
+  "clinical_use": false,
+  "approval": null,
+  "steps": [],
+  "review_note": "ERC 55 et 57 : repères partiels. CICR : contexte différent. Compléter avec un référentiel grand public autorisé et à jour.",
+  "required_review": [
+    "sources et autorisations de réutilisation",
+    "critères et limites de reconnaissance",
+    "conditions et transitions déterministes",
+    "consignes et contre-indications rédigées par expert",
+    "adaptation au contexte marocain",
+    "versions FR/AR/darija validées",
+    "validation signée et tests de sécurité"
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "fiche_id": "etouffement_adulte_v1",
+  "scenario": "etouffement",
+  "title": "Étouffement",
+  "audience": "grand_public",
+  "victim_group": "adulte",
+  "version": "draft-1",
+  "status": "draft",
+  "clinical_use": false,
+  "approval": null,
+  "steps": [],
+  "review_note": "Relire ERC 56, 58–59. Vérifier les variantes selon l’âge et le contexte.",
+  "required_review": [
+    "sources et autorisations de réutilisation",
+    "critères et limites de reconnaissance",
+    "conditions et transitions déterministes",
+    "consignes et contre-indications rédigées par expert",
+    "adaptation au contexte marocain",
+    "versions FR/AR/darija validées",
+    "validation signée et tests de sécurité"
+  ]
+}

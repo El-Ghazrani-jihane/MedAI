@@ -73,6 +73,7 @@ services:
     volumes:
       - ./docs:/docs:ro
       - ./data/knowledge:/data/knowledge
+      - ./data/fiches:/data/fiches:ro
       - bge_model:/models:ro
     depends_on:
       - qdrant

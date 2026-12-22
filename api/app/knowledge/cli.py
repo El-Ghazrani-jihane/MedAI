@@ -1,4 +1,4 @@
-"""Commandes Docker : extract, init, index, search, status et download-model."""
+"""Commandes Docker : extraction, indexation, recherche et préparation de revue."""
 from __future__ import annotations
 
 import argparse
@@ -33,17 +33,22 @@ def index(output: Path, docs: Path, allow_partial: bool) -> None:
     db = q.client()
     q.ensure_collection(db, q.KNOWLEDGE)
     q.ensure_collection(db, q.PROTOCOLS)
-    model = BGEEmbedder()
-    for start in range(0, len(rows), 4):
-        batch = rows[start:start + 4]
+    pending = q.pending_documents(db, rows)
+    print(f"Déjà présents : {len(rows) - len(pending)}/{len(rows)} ; à vectoriser : {len(pending)}", flush=True)
+    model = BGEEmbedder() if pending else None
+    for start in range(0, len(pending), 4):
+        batch = pending[start:start + 4]
         vectors = model.encode([row["payload"]["section"] + "\n" + row["payload"]["text"] for row in batch])
         q.upsert_documents(db, batch, vectors)
-        if start % 40 == 0 or start + 4 >= len(rows):
-            print(f"Indexés : {min(start + 4, len(rows))}/{len(rows)}", flush=True)
+        if start % 40 == 0 or start + 4 >= len(pending):
+            print(f"Nouveaux points indexés : {min(start + 4, len(pending))}/{len(pending)}", flush=True)
+    print(json.dumps(q.enrich_documents(db), ensure_ascii=False))
     print("Indexation terminée ; corpus non validé. Les anciennes versions ne sont pas supprimées automatiquement.")
 
 
 def run() -> None:
+    from app.knowledge.review_catalog import SCENARIOS, AUDIENCES, FOCUSES
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--docs", type=Path, default=Path("/docs"))
     parser.add_argument("--output", type=Path, default=Path("/data/knowledge"))
@@ -57,6 +62,13 @@ def run() -> None:
     search.add_argument("query")
     search.add_argument("--issuer", choices=["ERC", "IFRC", "CICR"])
     search.add_argument("--limit", type=int, default=5)
+    search.add_argument("--scenario", choices=SCENARIOS)
+    search.add_argument("--review-audience", choices=AUDIENCES, default="grand_public")
+    search.add_argument("--focus", choices=FOCUSES)
+    sub.add_parser("enrich", help="Ajoute les métadonnées aux points existants, sans embeddings")
+    review = sub.add_parser("review", help="Exporte les dossiers de relecture non cliniques")
+    review.add_argument("--scenario", choices=SCENARIOS)
+    review.add_argument("--drafts", type=Path, default=Path("/data/fiches/brouillons"))
     sub.add_parser("init")
     sub.add_parser("status")
     sub.add_parser("download-model")
@@ -81,17 +93,37 @@ def run() -> None:
             for collection in (q.KNOWLEDGE, q.PROTOCOLS):
                 print(f"{collection}: " + (str(db.count(collection, exact=True).count) + " points"
                       if db.collection_exists(collection) else "absente"))
+        elif args.command == "enrich":
+            print(json.dumps(q.enrich_documents(db), ensure_ascii=False, indent=2))
+        elif args.command == "review":
+            from app.knowledge.review import export_review
+            print(json.dumps(export_review(db, args.drafts, args.output / "review",
+                                           args.scenario), ensure_ascii=False, indent=2))
         elif args.command == "search":
             if not args.query.strip():
                 parser.error("Requête vide")
+            if not 1 <= args.limit <= 20:
+                parser.error("limit doit être compris entre 1 et 20")
+            if (args.focus or args.review_audience != "grand_public") and not args.scenario:
+                parser.error("--focus et un public spécifique nécessitent --scenario")
+            conditions = q.document_conditions(args.issuer, args.scenario, args.review_audience, args.focus)
+            # Ne pas charger BGE-M3 si aucun candidat n'est autorisé par les filtres.
+            if db.count(q.KNOWLEDGE, count_filter=q.models.Filter(must=conditions), exact=True).count == 0:
+                print("Aucun candidat documentaire correspondant aux filtres. Vérifier le catalogue ou compléter les sources.")
+                return
             from app.services.embedding_service import BGEEmbedder
             vector = BGEEmbedder().encode([args.query])[0]
             print("Recherche documentaire uniquement, pas de consigne médicale.")
-            for hit in q.search_documents(db, vector, args.issuer, args.limit):
+            for hit in q.search_documents(db, vector, args.issuer, args.limit,
+                                          scenario=args.scenario, audience=args.review_audience,
+                                          focus=args.focus):
                 p = hit.payload
                 print(json.dumps({"score_rrf": hit.score, "id": hit.id, "source": p["source"],
                                   "page": p["page"], "section": p["section"],
                                   "status": p["status"], "page_image": p["page_image"],
+                                  "review_topics": p.get("review_topics", []),
+                                  "review_focus": p.get("review_focus", []),
+                                  "review_context": p.get("review_context", "non_classe"),
                                   "extrait": p["text"][:400]}, ensure_ascii=False))
 
 

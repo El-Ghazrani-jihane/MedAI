@@ -1,9 +1,12 @@
 """Interface Qdrant partagée ; documents de référence != protocoles validés."""
 import os
+import json
+from collections import defaultdict
 
 from qdrant_client import QdrantClient, models
 
 from app.services.embedding_service import DENSE_SIZE
+from app.knowledge.review_catalog import CATALOG_VERSION, catalog_fields, review_key
 
 KNOWLEDGE = os.getenv("QDRANT_KNOWLEDGE_COLLECTION", "medai_knowledge_v1")
 PROTOCOLS = os.getenv("QDRANT_PROTOCOL_COLLECTION", "medai_protocols_v1")
@@ -27,7 +30,7 @@ def ensure_collection(db: QdrantClient, name: str) -> None:
     if not dense or dense.size != DENSE_SIZE or dense.distance != models.Distance.COSINE \
             or "sparse" not in (params.sparse_vectors or {}):
         raise RuntimeError(f"Schéma incompatible dans {name} ; aucune suppression automatique.")
-    for field in ("status", "issuer", "source_sha256", "scenario", "audience"):
+    for field in ("status", "issuer", "source_sha256", "scenario", "audience", "review_catalog", "review_keys", "review_audience"):
         db.create_payload_index(name, field, models.PayloadSchemaType.KEYWORD, wait=True)
 
 
@@ -42,7 +45,7 @@ def upsert_documents(db: QdrantClient, rows: list[dict], vectors: list[dict]) ->
         if payload.get("status") != "unreviewed" or payload.get("clinical_use") is not False:
             raise ValueError("Le corpus documentaire contient uniquement des blocs non validés")
         points.append(models.PointStruct(id=row["id"], vector={"dense": vector["dense"],
-                                         "sparse": sparse(vector)}, payload=payload))
+                                         "sparse": sparse(vector)}, payload={**payload, **catalog_fields(payload)}))
     db.upsert(collection_name=KNOWLEDGE, points=points, wait=True)
 
 
@@ -67,12 +70,84 @@ def hybrid(db: QdrantClient, name: str, vector: dict, *, conditions: list, limit
     ).points
 
 
-def search_documents(db: QdrantClient, vector: dict, issuer: str | None = None, limit: int = 5):
-    """Réservé à l'indexation, la revue et aux tests documentaires."""
-    conditions = [filter_keyword("status", "unreviewed")]
+def document_conditions(issuer: str | None = None, scenario: str | None = None,
+                        audience: str = "grand_public", focus: str | None = None) -> list:
+    conditions = [filter_keyword("status", "unreviewed"),
+                  models.FieldCondition(key="clinical_use", match=models.MatchValue(value=False))]
     if issuer:
         conditions.append(filter_keyword("issuer", issuer))
-    return hybrid(db, KNOWLEDGE, vector, conditions=conditions, limit=limit)
+    if focus and not scenario:
+        raise ValueError("Une catégorie de revue exige un scénario")
+    if scenario:
+        conditions += [filter_keyword("review_catalog", CATALOG_VERSION),
+                       filter_keyword("review_keys", review_key(scenario, audience, focus))]
+    return conditions
+
+
+def search_documents(db: QdrantClient, vector: dict, issuer: str | None = None, limit: int = 5,
+                     *, scenario: str | None = None, audience: str = "grand_public",
+                     focus: str | None = None):
+    """Recherche documentaire ; aucun repli vers le corpus non filtré."""
+    return hybrid(db, KNOWLEDGE, vector,
+                  conditions=document_conditions(issuer, scenario, audience, focus), limit=limit)
+
+
+def document_records(db: QdrantClient, conditions: list):
+    """Parcours paginé sans calcul de vecteurs."""
+    offset = None
+    while True:
+        records, offset = db.scroll(KNOWLEDGE, scroll_filter=models.Filter(must=conditions),
+                                    limit=128, offset=offset, with_payload=True, with_vectors=False)
+        yield from records
+        if offset is None:
+            break
+
+
+def enrich_documents(db: QdrantClient) -> dict:
+    """Migration des métadonnées seulement ; les vecteurs et IDs restent intacts."""
+    ensure_collection(db, KNOWLEDGE)
+    groups = defaultdict(list)
+    classified = 0
+    total = 0
+    for hit in document_records(db, document_conditions()):
+        fields = catalog_fields(hit.payload)
+        groups[json.dumps(fields, sort_keys=True)].append(hit.id)
+        total += 1
+        classified += bool(fields["review_keys"])
+    for serialized, ids in groups.items():
+        for start in range(0, len(ids), 128):
+            db.set_payload(KNOWLEDGE, payload=json.loads(serialized),
+                           points=ids[start:start + 128], wait=True)
+    return {"documents": total, "candidats_pages": classified,
+            "non_classes": total - classified, "catalogue": CATALOG_VERSION}
+
+
+def pending_documents(db: QdrantClient, rows: list[dict]) -> list[dict]:
+    """Reprise : seuls les IDs absents ou incohérents doivent être vectorisés."""
+    pending = []
+    for start in range(0, len(rows), 128):
+        batch = rows[start:start + 128]
+        found = db.retrieve(KNOWLEDGE, ids=[r["id"] for r in batch],
+                            with_payload=True, with_vectors=True)
+        by_id = {str(record.id): record for record in found}
+        for row in batch:
+            record = by_id.get(row["id"])
+            expected = row["payload"]
+            if record is None:
+                pending.append(row)
+                continue
+            saved = record.payload or {}
+            if saved.get("status") != "unreviewed" or saved.get("clinical_use") is not False:
+                raise RuntimeError("Point inattendu dans le corpus documentaire ; intervention requise")
+            vectors = record.vector
+            same = all(saved.get(k) == expected.get(k) for k in
+                       ("source_sha256", "source", "page", "issuer", "type", "chunk_number", "text"))
+            if not (same and isinstance(vectors, dict) and
+                    isinstance(vectors.get("dense"), list) and len(vectors["dense"]) == DENSE_SIZE
+                    and vectors.get("sparse") is not None):
+                pending.append(row)
+    return pending
+
 
 
 def protocol_candidates(db: QdrantClient, vector: dict, scenario: str, audience: str, limit: int = 5):

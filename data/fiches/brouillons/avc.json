@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "fiche_id": "avc_adulte_v1",
+  "scenario": "avc",
+  "title": "AVC",
+  "audience": "grand_public",
+  "victim_group": "adulte",
+  "version": "draft-1",
+  "status": "draft",
+  "clinical_use": false,
+  "approval": null,
+  "steps": [],
+  "review_note": "Aucune page grand public spécifique identifiée dans les deux PDF lisibles. Référentiel adapté indispensable.",
+  "required_review": [
+    "sources et autorisations de réutilisation",
+    "critères et limites de reconnaissance",
+    "conditions et transitions déterministes",
+    "consignes et contre-indications rédigées par expert",
+    "adaptation au contexte marocain",
+    "versions FR/AR/darija validées",
+    "validation signée et tests de sécurité"
+  ]
+}

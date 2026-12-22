@@ -11,6 +11,56 @@ médical validé sur la seule base d'une extraction automatique.
   LangGraph devra vérifier la fiche canonique et sa version, puis exécuter des étapes fixes.
   La similarité vectorielle ne suffit jamais à choisir un geste clinique.
 
+## Mise à jour d'une base déjà indexée
+
+Depuis le dossier MedAI, sur la branche `feature/qdrant`, avec le modèle déjà
+téléchargé et les volumes Docker existants :
+
+```powershell
+git switch feature/qdrant
+git pull origin feature/qdrant
+docker compose --profile rag build knowledge
+docker compose --profile rag run --rm knowledge enrich
+docker compose --profile rag run --rm knowledge review
+docker compose --profile rag run --rm knowledge status
+docker compose --profile rag run --rm knowledge search "Comment reconnaître un arrêt cardiaque chez un adulte ?" --issuer ERC --scenario arret_cardiaque --focus reconnaissance --limit 3
+```
+
+`enrich` ajoute des métadonnées aux points existants, sans recalcul des
+embeddings et sans supprimer de points. Garder les volumes Docker ; ne pas
+utiliser `docker compose down -v`. Dans le corpus initial de démonstration
+(98 chunks ERC + 374 CICR), le nombre de points doit rester 472.
+
+Le catalogue documentaire classe des pages candidates par scénario, public,
+contexte et objectif de recherche, sur la base de l'empreinte SHA-256 exacte
+du PDF. La recherche ciblée exige ces métadonnées ; le public par défaut
+est `grand_public`. Pour la reconnaissance de l'arrêt cardiaque dans l'ERC,
+la page PDF 23 est sélectionnée ; l'introduction, le don d'organes et les
+soins avancés ne sont pas candidats à ce filtre. Les pages du CICR relatives
+aux conflits armés sont séparées (`--review-audience secouristes_formes`).
+Sans candidat correspondant, la recherche s'arrête sans repli. Sans
+`--scenario`, la recherche reste documentaire générale.
+
+`review` écrit les six dossiers de relecture dans
+`data/knowledge/review/` à partir des brouillons versionnés dans
+`data/fiches/brouillons/`. Chaque dossier contient les références aux chunks,
+pages et empreintes, avec les candidats grand public séparés des références
+contextuelles. Une page candidate n'est pas un passage cliniquement validé.
+Les étapes restent vides et l'approbation nulle. Brûlure et AVC nécessitent
+encore une source grand public adaptée ; les autres dossiers doivent aussi
+être complétés et validés. Aucun point clinique n'est ajouté à
+`medai_protocols_v1`.
+
+Le PDF IFRC initial est illisible. Remplacer localement le fichier par une
+copie valide autorisée, portant le même nom dans `docs/`.
+Source officielle :
+https://www.ifrc.org/document/ifrc-international-first-aid-resuscitation-and-education-guidelines-2025
+
+Puis relancer `extract` et `index` sans `--allow-partial`. Le pipeline
+réutilise les embeddings des chunks identiques déjà indexés. La nouvelle
+version IFRC devra encore être relue et ajoutée au catalogue avant d'être
+accessible aux recherches ciblées.
+
 ## Architecture
 
 ```text
@@ -107,8 +157,10 @@ docker compose --profile rag run --rm knowledge search "hemorragie" --issuer CIC
 Une commande search affiche des extraits et leurs références, pas des consignes
 à suivre. Les scores RRF ne représentent pas une probabilité de validité.
 La collection documentaire garde la trace des versions par empreinte SHA-256.
-Une répétition de l'indexation des mêmes chunks n'ajoute pas de doublons ;
-les anciennes versions ne sont pas supprimées automatiquement.
+Une répétition de l'indexation vérifie les IDs, les métadonnées et les vecteurs
+des points existants, puis ne vectorise que les points manquants. Les points
+incompatibles sont signalés ; les anciennes versions ne sont pas supprimées
+automatiquement.
 En cas d'échec interrompant index, relancer la même commande après correction.
 
 **Si une source est illisible**, l'extraction normale échoue et index refuse
@@ -136,7 +188,9 @@ ni les protocoles.
 
 Les tests couvrent l'extraction d'un PDF synthétique, les IDs reproductibles,
 le blocage d'un corpus incomplet, la fusion hybride sur Qdrant en mémoire
-avec embeddings synthétiques, les filtres et l'isolation des fiches validées.
+avec embeddings synthétiques, les filtres et l'isolation des fiches validées,
+l'enrichissement sans modification des vecteurs, la reprise de l'indexation
+et l'export de dossiers de relecture non cliniques.
 Ils ne remplacent pas les tests avec le véritable modèle, les six scénarios,
 les langues, les requêtes ambiguës et l'expertise secouriste.
 
