@@ -17,6 +17,7 @@ class StartSession(StrictModel):
 class Turn(StrictModel):
     kind: Literal["text", "scenario", "answer", "repeat", "call_confirm"]
     value: str = Field(default="", max_length=1000)
+    input_source: Literal["text", "voice"] = "text"
     revision: int = Field(ge=0)
     @model_validator(mode="after")
     def check(self):
@@ -53,6 +54,7 @@ class SessionState(StrictModel):
     language: Language
     revision: int = 0
     history_owner: str | None = None
+    pending_observation: dict | None = None
     scenario: Scenario | None = None
     classification: str = "none"
     scenario_confirmed: bool = False

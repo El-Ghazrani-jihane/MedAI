@@ -8,7 +8,7 @@ MESSAGES = {
     "fr": {
         "welcome": "Appelez les secours maintenant, mettez le téléphone en haut-parleur et suivez le régulateur.",
         "clarify": "Quel type de situation observez-vous ? Si vous doutez, restez en ligne avec les secours.",
-        "blocked": "Aucune fiche approuvée applicable. Restez en ligne avec les secours et suivez leurs instructions.",
+        "blocked": "Restez en contact avec les secours : suivez les instructions du régulateur. Je peux vous aider à transmettre votre bilan.",
         "complete": "Restez en ligne avec les secours. Votre bilan peut être transmis au régulateur.",
         "confirm": "Utilisez les boutons pour confirmer votre réponse. Ne devinez pas si vous avez un doute.",
         "unavailable": "Le service est indisponible. Appelez les secours et suivez leurs instructions.",
@@ -16,7 +16,7 @@ MESSAGES = {
     "ar": {
         "welcome": "اتصل بالطوارئ الآن، شغّل مكبر الصوت واتبع تعليمات المجيب.",
         "clarify": "ما نوع الحالة التي تلاحظها؟ إذا كنت غير متأكد فابق على اتصال بالطوارئ.",
-        "blocked": "لا توجد بطاقة معتمدة لهذه الحالة. ابق على اتصال بالطوارئ واتبع تعليماتهم.",
+        "blocked": "ابق على اتصال بالطوارئ واتبع تعليمات المجيب. يمكنني مساعدتك في نقل ملخص الحالة.",
         "complete": "ابق على اتصال بالطوارئ. يمكنك نقل ملخص الحالة للمجيب.",
         "confirm": "استخدم الأزرار لتأكيد الإجابة. لا تخمّن إذا كنت غير متأكد.",
         "unavailable": "الخدمة غير متاحة. اتصل بالطوارئ واتبع تعليماتهم.",
@@ -24,7 +24,7 @@ MESSAGES = {
     "darija": {
         "welcome": "عيط للإسعاف دابا، دير الهاتف فالسبيكر وتبع تعليمات اللي جاوبك.",
         "clarify": "شنو الحالة اللي كتشوف؟ إلا ما كنتيش متأكد بقى مع الإسعاف فالتليفون.",
-        "blocked": "ما كايناش بطاقة مصادق عليها لهاد الحالة. بقى مع الإسعاف وتبع تعليماتهم.",
+        "blocked": "بقى مع الإسعاف وتبع تعليماتهم. نقدر نعاونك تعطيهم ملخص الحالة.",
         "complete": "بقى مع الإسعاف فالتليفون. تقدر تعطيهم ملخص الحالة.",
         "confirm": "استعمل الأزرار باش تأكد الجواب. إلا كنت شاك ما تخمنش.",
         "unavailable": "الخدمة ما خداماش. عيط للإسعاف وتبع تعليماتهم.",
@@ -54,14 +54,14 @@ OBS_LABELS = {
     "darija": {"adulte": "كبير", "enfant": "طفل", "nourrisson": "رضيع", "oui": "آه", "non": "لا", "inconnu": "ما عارفش"},
 }
 SUGGESTED = {
-    "fr": "Situation possible : {scenario}. Confirmez le scénario avec le bouton correspondant ou répondez « oui » pour préparer le bilan. Ce n’est pas un diagnostic.",
-    "ar": "الحالة المحتملة: {scenario}. أكّد الحالة بالزر المناسب أو أجب نعم لإعداد الملخص. هذا ليس تشخيصًا.",
-    "darija": "الحالة المحتملة: {scenario}. أكد الحالة بالزر المناسب ولا جاوب آه باش نوجدو الملخص. هاد الشي ماشي تشخيص.",
+    "fr": "Situation possible : {scenario}. Est-ce bien ce que vous observez ? Répondez oui ou non, à l’écrit ou à la voix.",
+    "ar": "الحالة المحتملة: {scenario}. هل هذا ما تلاحظه؟ أجب بنعم أو لا كتابةً أو صوتًا.",
+    "darija": "الحالة المحتملة: {scenario}. واش هادي هي الحالة اللي كتشوف؟ جاوب آه ولا لا بالكتابة ولا بالصوت.",
 }
 OBS_NOTICE = {
-    "fr": "Aucun guidage clinique n’est actif. Pour préparer votre bilan aux secours : ",
-    "ar": "لا توجد إرشادات طبية مفعّلة. لإعداد ملخص الحالة للطوارئ: ",
-    "darija": "ما كاينش توجيه طبي مفعل. باش نوجدو ملخص الحالة للإسعاف: ",
+    "fr": "",
+    "ar": "",
+    "darija": "",
 }
 
 REPORT_PREFIX = {"fr": "Bilan déclaré pour le régulateur :", "ar": "ملخص المعلومات المبلغ عنها للطوارئ:", "darija": "ملخص المعلومات اللي قلتي للإسعاف:"}
@@ -104,7 +104,19 @@ UNCLEAR_ANSWER = {
 
 
 CLASSIFICATION_FALLBACK = {
-    "fr": "Je ne peux pas identifier la situation avec certitude pour le moment. Choisissez le cas correspondant ci-dessous ou décrivez-le autrement. N’attendez pas mon analyse pour appeler les secours.",
-    "ar": "لم أتمكن من تحديد الحالة بشكل مؤكد الآن. اختر الحالة المناسبة أدناه أو صفها بكلمات أخرى. لا تنتظر التحليل للاتصال بالطوارئ.",
-    "darija": "ما قدرتش نحدد الحالة بالضبط دابا. اختار الحالة اللي كتشوف لتحت ولا وصفها بكلام آخر. ما تسناش التحليل باش تعيط للإسعاف.",
+    "fr": "Je ne peux pas identifier la situation avec certitude pour le moment. Pouvez-vous décrire ce que vous voyez ou ce qui s’est passé ? N’attendez pas mon analyse pour appeler les secours.",
+    "ar": "لم أتمكن من تحديد الحالة بشكل مؤكد الآن. هل يمكنك وصف ما تراه أو ما حدث؟ لا تنتظر التحليل للاتصال بالطوارئ.",
+    "darija": "ما قدرتش نحدد الحالة بالضبط دابا. تقدر توصف ليا شنو وقع أو شنو كتشوف؟ ما تسناش التحليل باش تعيط للإسعاف.",
+}
+
+
+VOICE_CONFIRM = {
+    "fr": "J’ai entendu : « {answer} ». Est-ce correct ? Vous pouvez dire oui ou non.",
+    "ar": "سمعت: « {answer} ». هل هذا صحيح؟ يمكنك قول نعم أو لا.",
+    "darija": "سمعت: « {answer} ». واش صحيح؟ تقدر تقول آه ولا لا.",
+}
+VOICE_RETRY = {
+    "fr": "Confirmez par oui ou non pour éviter une erreur de transcription. ",
+    "ar": "أكد بنعم أو لا لتجنب خطأ في التعرف على الصوت. ",
+    "darija": "أكد بآه ولا لا باش ما يكونش غلط فالصوت. ",
 }

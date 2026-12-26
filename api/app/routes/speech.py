@@ -49,3 +49,22 @@ def approved_audio(session_id: str, request: Request, token: str = Depends(acces
         return Response(content, media_type=media, headers={"Cache-Control": "no-store"})
     except Exception:
         raise HTTPException(404, "Audio approuvé indisponible")
+
+
+@router.get("/sessions/{session_id}/reply-audio")
+def reply_audio(session_id: str, request: Request, revision: int, token: str = Depends(access)):
+    """Voix locale des questions fixes ; aucun texte libre fourni par le client."""
+    from app.agent.graph import public_view
+    from app.routes.sessions import check_revision
+    from app.services.tts import synthesize
+    from fastapi.responses import Response
+    s = session(request, session_id, token)
+    check_revision(s, revision)
+    # Aucune consigne clinique synthétisée : seulement l'audio signé de /audio.
+    if s.mode == "guidance":
+        raise HTTPException(409, "Utiliser uniquement l’audio approuvé")
+    try:
+        content = synthesize(public_view(s)["message"], s.language)
+        return Response(content, media_type="audio/wav", headers={"Cache-Control":"no-store"})
+    except Exception:
+        raise HTTPException(503, "Voix locale indisponible")

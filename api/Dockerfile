@@ -5,6 +5,9 @@ FROM python:3.12-slim
 # Dossier de travail dans le conteneur
 WORKDIR /app
 
+# TTS local : aucune API cloud ni poids supplémentaires.
+RUN apt-get update && apt-get install -y --no-install-recommends espeak-ng && rm -rf /var/lib/apt/lists/*
+
 # Installer les dépendances
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

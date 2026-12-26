@@ -7,17 +7,35 @@ const copy = {
 }
 
 const authCopy = {
-  fr:{loginTitle:'Connexion',registerTitle:'Inscription',optional:'Un compte vous permet de retrouver vos conversations. L’accès invité reste disponible sans inscription.',connected:'Compte connecté',confirmPassword:'Confirmer le mot de passe',mismatch:'Les mots de passe ne correspondent pas.',invalid:'Adresse e-mail ou mot de passe incorrect.',exists:'Ce compte existe peut-être déjà. Essayez de vous connecter.',limited:'Trop de tentatives. Réessayez dans un instant.',unavailable:'Le service de compte est indisponible. Vous pouvez continuer sans compte.',update:'L’interface et l’API ne sont pas à la même version. Actualisez MedAI après la mise à jour.'},
-  ar:{loginTitle:'تسجيل الدخول',registerTitle:'إنشاء حساب',optional:'يتيح الحساب استرجاع محادثاتك. يمكنك المتابعة دون حساب.',connected:'الحساب متصل',confirmPassword:'تأكيد كلمة المرور',mismatch:'كلمتا المرور غير متطابقتين.',invalid:'البريد الإلكتروني أو كلمة المرور غير صحيحة.',exists:'قد يكون الحساب موجودًا بالفعل. حاول تسجيل الدخول.',limited:'محاولات كثيرة. حاول لاحقًا.',unavailable:'خدمة الحساب غير متاحة. يمكنك المتابعة دون حساب.',update:'إصدار الواجهة مختلف عن الخادم. حدّث MedAI.'},
-  darija:{loginTitle:'دخول',registerTitle:'فتح حساب',optional:'الحساب كيخليك ترجع للمحادثات ديالك. تقدر تكمل بلا حساب.',connected:'الحساب داخل',confirmPassword:'أكد كلمة السر',mismatch:'كلمات السر ما متطابقاش.',invalid:'الإيميل ولا كلمة السر ماشي صحيحة.',exists:'يمكن الحساب موجود. جرب تدخل.',limited:'محاولات كثيرة. تسنى شوية.',unavailable:'خدمة الحساب ما خداماش. تقدر تكمل بلا حساب.',update:'خاصك تحدث MedAI حيت الإصدار مختلف.'},
+  fr:{loginTitle:'Connexion',registerTitle:'Inscription',optional:'Un compte vous permet de retrouver vos conversations. L’accès invité reste disponible sans inscription.',connected:'Compte connecté',confirmPassword:'Confirmer le mot de passe',mismatch:'Les mots de passe ne correspondent pas.',invalidForm:'Vérifiez l’adresse e-mail et le mot de passe (12 caractères minimum).',invalid:'Adresse e-mail ou mot de passe incorrect.',exists:'Ce compte existe peut-être déjà. Essayez de vous connecter.',limited:'Trop de tentatives. Réessayez dans un instant.',unavailable:'Le service de compte est indisponible. Vous pouvez continuer sans compte.',update:'L’interface et l’API ne sont pas à la même version. Actualisez MedAI après la mise à jour.'},
+  ar:{loginTitle:'تسجيل الدخول',registerTitle:'إنشاء حساب',optional:'يتيح الحساب استرجاع محادثاتك. يمكنك المتابعة دون حساب.',connected:'الحساب متصل',confirmPassword:'تأكيد كلمة المرور',mismatch:'كلمتا المرور غير متطابقتين.',invalidForm:'تحقق من البريد وكلمة المرور (12 حرفًا على الأقل).',invalid:'البريد الإلكتروني أو كلمة المرور غير صحيحة.',exists:'قد يكون الحساب موجودًا بالفعل. حاول تسجيل الدخول.',limited:'محاولات كثيرة. حاول لاحقًا.',unavailable:'خدمة الحساب غير متاحة. يمكنك المتابعة دون حساب.',update:'إصدار الواجهة مختلف عن الخادم. حدّث MedAI.'},
+  darija:{loginTitle:'دخول',registerTitle:'فتح حساب',optional:'الحساب كيخليك ترجع للمحادثات ديالك. تقدر تكمل بلا حساب.',connected:'الحساب داخل',confirmPassword:'أكد كلمة السر',mismatch:'كلمات السر ما متطابقاش.',invalidForm:'راجع الإيميل وكلمة السر (12 حرف على الأقل).',invalid:'الإيميل ولا كلمة السر ماشي صحيحة.',exists:'يمكن الحساب موجود. جرب تدخل.',limited:'محاولات كثيرة. تسنى شوية.',unavailable:'خدمة الحساب ما خداماش. تقدر تكمل بلا حساب.',update:'خاصك تحدث MedAI حيت الإصدار مختلف.'},
 }
 export function accountLabels(lang){return {...copy[lang],...authCopy[lang]}}
+// Cookie HttpOnly prioritaire sur un nouveau navigateur ; jeton de session
+// explicite pour les navigateurs intégrés qui refusent les cookies.
+// Aucune sauvegarde de mot de passe ni de message dans le navigateur.
+const KEY='medai.account.session'
+let accountToken=''
+try{accountToken=sessionStorage.getItem(KEY)||''}catch{}
+function remember(token=''){accountToken=token;try{if(token)sessionStorage.setItem(KEY,token);else sessionStorage.removeItem(KEY)}catch{}}
+export function accountAuthHeaders(){return accountToken?{Authorization:'Bearer '+accountToken}:{}}
 export async function accountRequest(path, method='GET', body){
-  const response=await fetch('/v1'+path,{method,headers:{'X-MedAI-Action':'1',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(12000)})
-  if(!response.ok)throw Object.assign(new Error('account'),{status:response.status})
-  if(response.status===204)return null
+  const response=await fetch('/v1'+path,{method,headers:{'X-MedAI-Action':'1',...accountAuthHeaders(),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(12000)})
+  if(!response.ok){
+    if(path==='/accounts/me'&&response.status===401)remember()
+    throw Object.assign(new Error('account'),{status:response.status})
+  }
+  if(response.status===204){if(path==='/accounts/logout')remember();return null}
   if(!response.headers.get('content-type')?.includes('application/json'))throw Object.assign(new Error('version'),{status:404})
-  return response.json()
+  const data=await response.json()
+  if(path==='/accounts/register'||path==='/accounts/login'){
+    if(!data.account_token)throw Object.assign(new Error('version'),{status:404})
+    remember(data.account_token)
+    // Confirme l'authentification par un second véritable appel API.
+    return accountRequest('/accounts/me')
+  }
+  return data
 }
 
 export default function Accounts({lang,account,onAccount,active,onClose,initialMode='login'}){
@@ -33,7 +51,7 @@ export default function Accounts({lang,account,onAccount,active,onClose,initialM
     if(account){setBusy(true);accountRequest('/history').then(data=>{if(current)setItems(data)}).catch(e=>{if(current)setError(errorText(e))}).finally(()=>{if(current)setBusy(false)})}
     return ()=>{current=false}
   },[account])
-  function errorText(e){return ({401:t.invalid,403:t.unavailable,404:t.update,409:t.exists,429:t.limited,503:t.unavailable})[e?.status]||t.unavailable}
+  function errorText(e){return ({401:t.invalid,403:t.unavailable,404:t.update,409:t.exists,422:t.invalidForm,429:t.limited,503:t.unavailable})[e?.status]||t.unavailable}
   async function run(fn){if(busy)return;setBusy(true);setError('');try{await fn()}catch(e){setError(errorText(e))}finally{setBusy(false)}}
   async function submit(e){e.preventDefault();if(mode==='register'&&password!==confirmPassword){setError(t.mismatch);return}await run(async()=>{const user=await accountRequest('/accounts/'+mode,'POST',{email,password});setEmail('');setPassword('');setConfirmPassword('');onAccount(user)})}
   async function remove(id){if(!window.confirm(t.confirm))return;await run(async()=>{await accountRequest('/history/'+id,'DELETE');setItems(list=>list.filter(item=>item.id!==id));setDetail(null)})}

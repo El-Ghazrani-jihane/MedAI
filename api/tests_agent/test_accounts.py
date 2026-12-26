@@ -120,6 +120,23 @@ class AccountTests(unittest.TestCase):
         self.assertEqual(self.client.post("/v1/accounts/login",headers=ACTION,json={**body,"password":"incorrect-long-password"}).status_code,401)
         self.assertEqual(self.client.post("/v1/accounts/login",headers=ACTION,json=body).status_code,200)
 
+    def test_account_bearer_without_cookies_and_history(self):
+        r=self.register(self.client,"cookie-blocked@example.test")
+        token=r.json()["account_token"]
+        h={**ACTION,"Authorization":"Bearer "+token}
+        self.client.cookies.clear()
+        self.assertEqual(self.client.get("/v1/accounts/me",headers=h).json()["email"],"cookie-blocked@example.test")
+        started=self.client.post("/v1/sessions",headers=h,json={"save_history":True})
+        self.assertEqual(started.status_code,201)
+        self.assertTrue(started.json()["history_saved"])
+        self.assertEqual(len(self.client.get("/v1/history",headers=h).json()),1)
+        self.assertEqual(self.client.get("/v1/history",headers={"Authorization":"Bearer bad"}).status_code,401)
+        self.assertEqual(self.client.post("/v1/accounts/logout",headers=h).status_code,204)
+        self.assertEqual(self.client.get("/v1/accounts/me",headers=h).status_code,401)
+        login=self.client.post("/v1/accounts/login",headers=ACTION,json={"email":"cookie-blocked@example.test","password":PASSWORD})
+        self.client.cookies.clear()
+        self.assertEqual(len(self.client.get("/v1/history",headers={**ACTION,"Authorization":"Bearer "+login.json()["account_token"]}).json()),1)
+
     def test_archive_deletion_does_not_reappear(self):
         self.register(self.client,"user@example.test")
         state,path,h=self.begin(self.client,True)

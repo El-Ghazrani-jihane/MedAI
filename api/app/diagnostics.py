@@ -140,6 +140,66 @@ def check_accounts_db(engine=None) -> None:
     print(json.dumps({"accounts": "ok", "history": "ok", "owner_isolation": "ok", "test_data_removed": True}), flush=True)
 
 
+def check_accounts_http(base="http://frontend") -> None:
+    """Test HTTP du proxy, sans cookies, avec nettoyage de nos seules données fictives."""
+    from uuid import uuid4
+    from secrets import token_urlsafe
+    import httpx
+    from sqlalchemy import delete, select
+    from app.database import engine
+    from app.services.accounts import users, tokens, conversations, messages
+    email = f"test-{uuid4()}@example.invalid"
+    credentials = {"email": email, "password": token_urlsafe(24)}
+    action = {"X-MedAI-Action": "1"}
+    session_id = None
+    session_headers = {}
+    with httpx.Client(base_url=base, timeout=20, trust_env=False) as client:
+        def call(method, path, headers=None, **kwargs):
+            client.cookies.clear()
+            result = client.request(method, "/v1"+path, headers={**action, **(headers or {})}, **kwargs)
+            result.raise_for_status()
+            return result.json() if result.status_code != 204 else None
+        try:
+            registered = call("POST", "/accounts/register", json=credentials)
+            auth = {"Authorization": "Bearer "+registered["account_token"]}
+            if call("GET", "/accounts/me", auth)["email"] != email:
+                raise RuntimeError("Compte HTTP non reconnu")
+            state = call("POST", "/sessions", auth, json={"language":"fr","save_history":True})
+            session_id = state["session_id"]
+            session_headers = {"Authorization": "Bearer "+state["token"]}
+            state = call("POST", f"/sessions/{session_id}/messages", session_headers,
+                         json={"kind":"text","value":"Bonjour","revision":state["revision"]})
+            if not state.get("history_saved"):
+                raise RuntimeError("Conversation non archivée")
+            call("POST", "/accounts/logout", auth)
+            client.cookies.clear()
+            if client.get("/v1/accounts/me", headers=auth).status_code != 401:
+                raise RuntimeError("Jeton non révoqué")
+            logged = call("POST", "/accounts/login", json=credentials)
+            auth2 = {"Authorization": "Bearer "+logged["account_token"]}
+            history = call("GET", "/history", auth2)
+            detail = call("GET", f"/history/{session_id}", auth2)
+            if not any(item["id"] == session_id for item in history) or len(detail["messages"]) < 3:
+                raise RuntimeError("Historique absent après reconnexion")
+            call("DELETE", f"/history/{session_id}", auth2)
+            call("POST", "/accounts/logout", auth2)
+        finally:
+            try:
+                if session_id:
+                    call("DELETE", f"/sessions/{session_id}", session_headers)
+            finally:
+                with engine.begin() as conn:
+                    owner = conn.execute(select(users.c.id).where(users.c.email == email)).scalar_one_or_none()
+                    if owner:
+                        ids = list(conn.execute(select(conversations.c.id).where(conversations.c.owner_id == owner)).scalars())
+                        if ids:
+                            conn.execute(delete(messages).where(messages.c.conversation_id.in_(ids)))
+                        conn.execute(delete(conversations).where(conversations.c.owner_id == owner))
+                        conn.execute(delete(tokens).where(tokens.c.owner_id == owner))
+                        conn.execute(delete(users).where(users.c.id == owner))
+    print(json.dumps({"http_auth":"ok","cookie_required":False,"history_after_relogin":"ok","test_data_removed":True}), flush=True)
+
+
 def check_ollama() -> None:
     """Sonde du moteur complet, distincte du délai court du chatbot."""
     from app.config import settings
@@ -156,7 +216,7 @@ def check_ollama() -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("wait-qdrant", "check-bge", "install-whisper", "check-audio-decoder", "check-asr", "check-accounts-db", "check-ollama"))
+    parser.add_argument("command", choices=("wait-qdrant", "check-bge", "install-whisper", "check-audio-decoder", "check-asr", "check-accounts-db", "check-accounts-http", "check-ollama"))
     args = parser.parse_args()
     if args.command == "wait-qdrant":
         wait_qdrant(os.getenv("QDRANT_URL", "http://qdrant-rag:6333"))
@@ -170,6 +230,8 @@ def main() -> None:
         check_asr()
     elif args.command == "check-accounts-db":
         check_accounts_db()
+    elif args.command == "check-accounts-http":
+        check_accounts_http()
     elif args.command == "check-ollama":
         check_ollama()
 

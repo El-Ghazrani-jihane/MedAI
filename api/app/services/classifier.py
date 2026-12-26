@@ -35,10 +35,7 @@ def rule_labels(text):
     n = " ".join(normalized(text).split())
     return [k for k, patterns in COMPILED.items() if any(pattern.search(n) for pattern in patterns)]
 
-def redact(text):
-    # Réduction de PII évidentes, pas une anonymisation exhaustive.
-    text = re.sub(r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}", "[email]", text)
-    return re.sub(r"(?<!\w)(?:\+?\d[\s().-]*){7,}(?!\w)", "[numero]", text)
+from app.guardrails.privacy import redact
 
 class Intent(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)

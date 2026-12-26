@@ -5,8 +5,9 @@ from typing import TypedDict
 from langgraph.graph import StateGraph, START, END
 from app.schemas.agent import SessionState, Turn
 from app.guardrails.protocols import Protocol, digest
-from app.services.classifier import SCENARIOS, normalized
-from app.templates.messages import MESSAGES, EMERGENCY, LABELS, QUESTIONS, OBS_LABELS, SUGGESTED, OBS_NOTICE, REPORT_PREFIX, CONFIRMATION, OBSERVATION_ALIASES, CHAT_INTRO, UNCLEAR_ANSWER, CLASSIFICATION_FALLBACK
+from app.services.classifier import SCENARIOS, normalized, redact
+import re
+from app.templates.messages import MESSAGES, EMERGENCY, LABELS, QUESTIONS, OBS_LABELS, SUGGESTED, OBS_NOTICE, REPORT_PREFIX, CONFIRMATION, OBSERVATION_ALIASES, CHAT_INTRO, UNCLEAR_ANSWER, CLASSIFICATION_FALLBACK, VOICE_CONFIRM, VOICE_RETRY
 
 def now():
     return datetime.now(timezone.utc).isoformat()
@@ -22,6 +23,7 @@ class GraphState(TypedDict, total=False):
 def reset_guidance(s):
     s.protocol_id = s.protocol_version = s.protocol_digest = s.step_id = None
     s.mode = "clarify"
+    s.pending_observation = None
 
 def observation_question(s: SessionState):
     if s.mode != "blocked" or not s.scenario_confirmed:
@@ -41,6 +43,16 @@ def observation_answer(s: SessionState, key: str, text: str):
         accepted = {value, *(OBS_LABELS[lang][value] for lang in OBS_LABELS), *OBSERVATION_ALIASES.get(key, {}).get(value, ())}
         if n in {" ".join(normalized(a).split()) for a in accepted}:
             return value
+    # Entités déclarées explicitement. N'infère jamais un âge, une respiration
+    # normale ou une conscience à partir d'un symptôme implicite.
+    if key == "victim":
+        hits = []
+        for value, terms in {"adulte": ("adulte", "بالغ", "كبير"), "enfant": ("enfant", "طفل", "طفلة"), "nourrisson": ("nourrisson", "bebe", "رضيع")}.items():
+            if any(re.search(r"\b" + re.escape(text_key(term)) + r"\b", n) for term in terms):
+                hits.append(value)
+        # Une hésitation ou une négation n'est pas une déclaration de groupe.
+        if len(hits) == 1 and not re.search(r"\b(peut etre|pas|ou|incertain|doute|probablement|لا|ولا)\b", n):
+            return hits[0]
     return None
 
 def text_key(text):
@@ -69,7 +81,10 @@ def public_view(s: SessionState, protocol: Protocol | None = None):
         message = MESSAGES[s.language]["blocked"]
     question = observation_question(s)
     if question:
-        message = OBS_NOTICE[s.language] + QUESTIONS[s.language][question]
+        if s.pending_observation and s.pending_observation.get("key") == question:
+            message = VOICE_CONFIRM[s.language].format(answer=OBS_LABELS[s.language][s.pending_observation["value"]])
+        else:
+            message = QUESTIONS[s.language][question]
     elif s.mode == "blocked" and s.scenario_confirmed:
         # Synthèse déterministe des réponses déclarées, pas de diagnostic.
         lines = [REPORT_PREFIX[s.language]]
@@ -88,7 +103,9 @@ def public_view(s: SessionState, protocol: Protocol | None = None):
     return {"session_id": s.id, "revision": s.revision, "language": s.language,
             "mode": s.mode if s.mode != "guidance" or ref else "blocked",
             "message": message, "choices": choices, "protocol": ref,
-            "observation_question": question, "observation_options": observation_choices(s, question) if question else [],
+            "observation_question": question,
+            "voice_confirmation": bool(s.pending_observation),
+            "observation_options": ([{"id": v, "label": OBS_LABELS[s.language][v]} for v in ("oui","non")] if s.pending_observation else observation_choices(s, question) if question else []),
             "observations": {"victim": s.victim, "consciousness": s.consciousness, "breathing_normal": s.breathing_normal, "circumstances": s.circumstances},
             "scenario": s.scenario, "scenario_confirmed": s.scenario_confirmed,
             "classification": s.classification, "scenario_options": options,
@@ -105,6 +122,22 @@ def build_graph(classifier, registry):
             s.called_at = s.called_at or now()
             return {"session": s, "route": "resolve"}
         if t.kind == "text":
+            # Une transcription n'est pas une observation clinique confirmée.
+            if s.pending_observation:
+                p = s.pending_observation
+                confirmation = explicit_confirmation(t.value)
+                if confirmation == "oui":
+                    s.pending_observation = None
+                    if observation_question(s) == p["key"]:
+                        setattr(s, p["key"], p["value"])
+                        if p["key"] not in s.reported_fields:
+                            s.reported_fields.append(p["key"])
+                    return {"session": s, "route": "report"}
+                if confirmation == "non":
+                    s.pending_observation = None
+                    return {"session": s, "route": "report"}
+                # Un nouveau message annule la proposition et est analysé normalement.
+                s.pending_observation = None
             # Danger or any new observation halts guidance pending explicit confirmation.
             # "repeat" is an explicit fixed command only.
             if t.value.casefold().strip() in ("répète", "repete", "repeat", "أعد", "عاود"):
@@ -128,8 +161,12 @@ def build_graph(classifier, registry):
             question = observation_question(s)
             answer = observation_answer(s, question, t.value) if question else None
             if answer is not None:
+                if t.input_source == "voice":
+                    s.pending_observation = {"key": question, "value": answer}
+                    return {"session": s, "route": "report"}
                 setattr(s, question, answer)
-                s.reported_fields.append(question)
+                if question not in s.reported_fields:
+                    s.reported_fields.append(question)
                 # Le bilan peut progresser, mais une fiche exige une nouvelle sélection explicite.
                 return {"session": s, "route": "report"}
             if not question:
@@ -156,6 +193,9 @@ def build_graph(classifier, registry):
         reset_guidance(s)
         s.scenario_confirmed = False
         s.scenario = scenario if scenario in SCENARIOS else None
+        if s.scenario and not s.circumstances:
+            # Description du témoin, jamais une déduction sur le mécanisme.
+            s.circumstances = redact(state["turn"].value)[:250]
         s.classification = method
         s.mode = "clarify"
         return {"session": s, "protocol": None}

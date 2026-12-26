@@ -131,3 +131,9 @@ les références, puis signe la fiche selon [AGENT_MEDAI.md](AGENT_MEDAI.md).
 La publication vers `medai_protocols_v1` reste réservée exclusivement
 aux fiches dont la signature et les références sont vérifiées. Aucun
 LLM ne rédige une consigne clinique de remplacement.
+
+**Mise à jour v3 (agentAi)** : le cookie HttpOnly est complété par un jeton
+Bearer révocable, conservé dans sessionStorage (pas localStorage) lorsque
+le navigateur intégré bloque les cookies. La connexion est confirmée par
+GET /v1/accounts/me, et les sessions archivées utilisent ce même jeton.
+Voir AGENTAI_AUDIT.md pour les limites et la sonde HTTP réelle.

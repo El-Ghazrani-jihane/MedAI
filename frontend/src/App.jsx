@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import './App.css'
-import Accounts, { accountLabels, accountRequest } from './Accounts.jsx'
+import Accounts, { accountLabels, accountRequest, accountAuthHeaders } from './Accounts.jsx'
 
 const labels = {
-  fr: { title:'Assistance d’urgence', sub:'Prototype académique · aucun diagnostic', call:'Appelez les secours maintenant', loud:'Activez le haut-parleur et suivez le régulateur.', start:'Ouvrir une session', language:'Langue', situation:'Quel type de situation observez-vous ?', input:'Décrivez ce que vous observez…', send:'Envoyer', victim:'Victime', adult:'Adulte', child:'Enfant', baby:'Nourrisson', unknown:'Inconnu', conscious:'Répond ?', breathing:'Respire normalement ?', yes:'Oui', no:'Non', situationNote:'Informations déclarées', save:'Enregistrer', gps:'Ma position GPS', landmark:'Repère ou adresse', report:'Bilan secouriste', copy:'Copier le bilan', finish:'Terminer la session', confirmCall:'Appel effectué', repeat:'Répéter', unavailable:'Service indisponible. Utilisez les numéros ci-dessus.', microphone:'Enregistrer la voix', stop:'Arrêter', voiceNote:'Vérifiez la transcription avant envoi.', suggestion:'Scénario proposé — confirmez votre choix', blocked:'Aucun protocole approuvé pour cette situation. Contactez les secours.', callDone:'Appel déclaré', waiting:'Traitement…', situations:['Arrêt cardiaque','Étouffement','Hémorragie','Brûlure','Inconscience','AVC'] },
-  ar: { title:'المساعدة في الطوارئ', sub:'نموذج أكاديمي · لا يقدم تشخيصًا', call:'اتصل بالطوارئ الآن', loud:'شغّل مكبر الصوت واتبع تعليمات المجيب.', start:'بدء جلسة', language:'اللغة', situation:'ما الحالة التي تلاحظها؟', input:'صف ما تلاحظه…', send:'إرسال', victim:'المصاب', adult:'بالغ', child:'طفل', baby:'رضيع', unknown:'غير معروف', conscious:'هل يستجيب؟', breathing:'هل يتنفس طبيعيًا؟', yes:'نعم', no:'لا', situationNote:'المعلومات المبلغ عنها', save:'حفظ', gps:'موقعي', landmark:'علامة أو عنوان', report:'ملخص الحالة', copy:'نسخ الملخص', finish:'إنهاء الجلسة', confirmCall:'تم الاتصال', repeat:'إعادة', unavailable:'الخدمة غير متاحة. اتصل بالطوارئ.', microphone:'تسجيل الصوت', stop:'إيقاف', voiceNote:'تحقق من النص قبل الإرسال.', suggestion:'الحالة المقترحة — أكّد اختيارك', blocked:'لا توجد بطاقة معتمدة لهذه الحالة. اتصل بالطوارئ.', callDone:'تم الإبلاغ عن الاتصال', waiting:'جارٍ المعالجة…', situations:['توقف القلب','اختناق','نزيف','حروق','فقدان الوعي','سكتة دماغية'] },
-  darija: { title:'المساعدة فحالة طارئة', sub:'نموذج جامعي · ماشي تشخيص', call:'عيط للطوارئ دابا', loud:'دير الهاتف فالسبيكر وتبع تعليمات اللي جاوبك.', start:'بدا الجلسة', language:'اللغة', situation:'شنو الحالة اللي كتشوف؟', input:'وصف لينا شنو كتشوف…', send:'صيفط', victim:'المصاب', adult:'كبير', child:'طفل', baby:'رضيع', unknown:'ما عارفش', conscious:'كيجاوب؟', breathing:'كيتنفس عادي؟', yes:'آه', no:'لا', situationNote:'المعلومات اللي قلتي', save:'سجل', gps:'الموقع ديالي', landmark:'علامة ولا عنوان', report:'ملخص الحالة', copy:'نسخ الملخص', finish:'سالي الجلسة', confirmCall:'عيطت', repeat:'عاود', unavailable:'الخدمة ما خداماش. عيط للطوارئ.', microphone:'سجل الصوت', stop:'حبس', voiceNote:'راجع الكتابة قبل ما تصيفط.', suggestion:'الحالة المقترحة — أكد الاختيار ديالك', blocked:'ما كايناش بطاقة مصادق عليها. عيط للطوارئ.', callDone:'العيطة تسجلات', waiting:'تسنى…', situations:['القلب وقف','شرق','الدم بزاف','تحرق','ما واعيش','جلطة'] },
+  fr: { title:'Assistance d’urgence', sub:'Prototype académique · aucun diagnostic', call:'Appelez les secours maintenant', loud:'Activez le haut-parleur et suivez le régulateur.', start:'Ouvrir une session', language:'Langue', situation:'Quel type de situation observez-vous ?', input:'Décrivez ce que vous observez…', send:'Envoyer', victim:'Victime', adult:'Adulte', child:'Enfant', baby:'Nourrisson', unknown:'Inconnu', conscious:'Répond ?', breathing:'Respire normalement ?', yes:'Oui', no:'Non', situationNote:'Informations déclarées', save:'Enregistrer', gps:'Ma position GPS', landmark:'Repère ou adresse', report:'Bilan secouriste', copy:'Copier le bilan', finish:'Terminer la session', confirmCall:'Appel effectué', repeat:'Répéter', unavailable:'Service indisponible. Utilisez les numéros ci-dessus.', microphone:'Enregistrer la voix', stop:'Arrêter', voiceNote:'Parlez : la transcription est envoyée au dialogue. Confirmez les observations à la voix ou au clavier.', suggestion:'Scénario proposé — confirmez votre choix', blocked:'Aucun protocole approuvé pour cette situation. Contactez les secours.', callDone:'Appel déclaré', waiting:'Traitement…', situations:['Arrêt cardiaque','Étouffement','Hémorragie','Brûlure','Inconscience','AVC'] },
+  ar: { title:'المساعدة في الطوارئ', sub:'نموذج أكاديمي · لا يقدم تشخيصًا', call:'اتصل بالطوارئ الآن', loud:'شغّل مكبر الصوت واتبع تعليمات المجيب.', start:'بدء جلسة', language:'اللغة', situation:'ما الحالة التي تلاحظها؟', input:'صف ما تلاحظه…', send:'إرسال', victim:'المصاب', adult:'بالغ', child:'طفل', baby:'رضيع', unknown:'غير معروف', conscious:'هل يستجيب؟', breathing:'هل يتنفس طبيعيًا؟', yes:'نعم', no:'لا', situationNote:'المعلومات المبلغ عنها', save:'حفظ', gps:'موقعي', landmark:'علامة أو عنوان', report:'ملخص الحالة', copy:'نسخ الملخص', finish:'إنهاء الجلسة', confirmCall:'تم الاتصال', repeat:'إعادة', unavailable:'الخدمة غير متاحة. اتصل بالطوارئ.', microphone:'تسجيل الصوت', stop:'إيقاف', voiceNote:'يُرسل كلامك تلقائيًا. أكّد الملاحظات بالصوت أو الكتابة.', suggestion:'الحالة المقترحة — أكّد اختيارك', blocked:'لا توجد بطاقة معتمدة لهذه الحالة. اتصل بالطوارئ.', callDone:'تم الإبلاغ عن الاتصال', waiting:'جارٍ المعالجة…', situations:['توقف القلب','اختناق','نزيف','حروق','فقدان الوعي','سكتة دماغية'] },
+  darija: { title:'المساعدة فحالة طارئة', sub:'نموذج جامعي · ماشي تشخيص', call:'عيط للطوارئ دابا', loud:'دير الهاتف فالسبيكر وتبع تعليمات اللي جاوبك.', start:'بدا الجلسة', language:'اللغة', situation:'شنو الحالة اللي كتشوف؟', input:'وصف لينا شنو كتشوف…', send:'صيفط', victim:'المصاب', adult:'كبير', child:'طفل', baby:'رضيع', unknown:'ما عارفش', conscious:'كيجاوب؟', breathing:'كيتنفس عادي؟', yes:'آه', no:'لا', situationNote:'المعلومات اللي قلتي', save:'سجل', gps:'الموقع ديالي', landmark:'علامة ولا عنوان', report:'ملخص الحالة', copy:'نسخ الملخص', finish:'سالي الجلسة', confirmCall:'عيطت', repeat:'عاود', unavailable:'الخدمة ما خداماش. عيط للطوارئ.', microphone:'سجل الصوت', stop:'حبس', voiceNote:'الهضرة كتمشي للمحادثة. أكد المعلومات بالصوت ولا بالكتابة.', suggestion:'الحالة المقترحة — أكد الاختيار ديالك', blocked:'ما كايناش بطاقة مصادق عليها. عيط للطوارئ.', callDone:'العيطة تسجلات', waiting:'تسنى…', situations:['القلب وقف','شرق','الدم بزاف','تحرق','ما واعيش','جلطة'] },
 }
 const conversationLabels = {
   fr:{conversation:'Conversation',you:'Vous',assistant:'MedAI',hint:'Décrivez la situation, puis répondez aux questions. Les consignes proviennent uniquement de fiches approuvées.',voiceOff:'Reconnaissance vocale indisponible',history:'Ancienne étape — ne pas utiliser comme consigne actuelle',session:'Session active',actions:'Informations de la session',observationSaved:'Informations déclarées enregistrées',thinking:'MedAI analyse votre message…',end:'Le dialogue est effacé à la fin de la session.'},
@@ -35,6 +35,9 @@ function App(){
   const [obs,setObs]=useState({victim:'inconnu',consciousness:'inconnu',breathing_normal:'inconnu',circumstances:''})
   const [landmark,setLandmark]=useState('')
   const [recording,setRecording]=useState(false)
+  const [pendingGps,setPendingGps]=useState(null), [gpsStatus,setGpsStatus]=useState(''), [audioNotice,setAudioNotice]=useState(false)
+  const audioRequest=useRef(null), recordingLock=useRef(false)
+  const local={fr:{listen:'Écouter la réponse',voiceEmpty:'Aucune parole détectée. Réessayez.',gpsWaiting:'Recherche de la position…',gpsDenied:'Position non disponible. Indiquez un repère.',audioFailed:'Appuyez sur Écouter pour entendre la réponse.',voiceStart:'Parler à MedAI',protocolNotice:'Prototype de secours — suivre le régulateur.'},ar:{listen:'استمع للإجابة',voiceEmpty:'لم يتم التعرف على كلام. حاول مجددًا.',gpsWaiting:'جارٍ تحديد الموقع…',gpsDenied:'الموقع غير متاح. اذكر علامة قريبة.',audioFailed:'اضغط للاستماع.',voiceStart:'تحدث إلى MedAI',protocolNotice:'نموذج أولي — اتبع المجيب.'},darija:{listen:'سمع الجواب',voiceEmpty:'ما تسمع حتى كلام. عاود جرب.',gpsWaiting:'كنقلبو على الموقع…',gpsDenied:'الموقع ما متاحش. قول علامة قريبة.',audioFailed:'ضغط باش تسمع الجواب.',voiceStart:'هضر مع MedAI',protocolNotice:'نموذج جامعي — تبع تعليمات المجيب.'}}[lang]
   const recorder=useRef(null), timer=useRef(null), stream=useRef(null)
   const t={...labels[lang],...conversationLabels[lang]}
   useEffect(()=>{const el=chatHistory.current;if(el)el.scrollTop=el.scrollHeight},[history,busy])
@@ -54,7 +57,23 @@ function App(){
     return ()=>clearInterval(id)
   },[metronome,s?.protocol?.metronome_bpm,s?.protocol?.step_id])
   useEffect(()=>()=>{if(audioUrl.current)URL.revokeObjectURL(audioUrl.current);approvedPlayer.current?.pause();audioContext.current?.close().catch(()=>{})},[])
-  function clearApprovedPlayback(){setMetronome(false);approvedPlayer.current?.pause();if(audioUrl.current){URL.revokeObjectURL(audioUrl.current);audioUrl.current=null}}
+  function clearApprovedPlayback(){audioRequest.current?.abort();setAudioNotice(false);setMetronome(false);approvedPlayer.current?.pause();if(audioUrl.current){URL.revokeObjectURL(audioUrl.current);audioUrl.current=null}}
+  async function speakReply(data=s,secret=token){
+    if(!data||!health?.tts_ready||data.protocol)return
+    audioRequest.current?.abort()
+    const control=new AbortController();audioRequest.current=control
+    setAudioNotice(false)
+    try{
+      const response=await fetch('/v1/sessions/'+data.session_id+'/reply-audio?revision='+data.revision,{headers:{Authorization:'Bearer '+secret},cache:'no-store',signal:control.signal})
+      if(!response.ok)throw Error()
+      const blob=await response.blob()
+      if(control.signal.aborted)return
+      approvedPlayer.current?.pause()
+      if(audioUrl.current)URL.revokeObjectURL(audioUrl.current)
+      audioUrl.current=URL.createObjectURL(blob);approvedPlayer.current=new Audio(audioUrl.current)
+      await approvedPlayer.current.play()
+    }catch{if(!control.signal.aborted)setAudioNotice(true)}
+  }
   async function playApproved(){await perform(async()=>{const response=await fetch('/v1/sessions/'+s.session_id+'/audio',{headers:{Authorization:'Bearer '+token},cache:'no-store'});if(!response.ok)throw Error();if(audioUrl.current)URL.revokeObjectURL(audioUrl.current);audioUrl.current=URL.createObjectURL(await response.blob());approvedPlayer.current?.pause();approvedPlayer.current=new Audio(audioUrl.current);await approvedPlayer.current.play()})}
   async function toggleMetronome(){if(metronome){setMetronome(false);return}try{audioContext.current??=new AudioContext();await audioContext.current.resume();setMetronome(true)}catch{setError(t.unavailable)}}
   function reportText(r){return [t.report, '—', t.situation+': '+(r.scenario_reported?t.situations[ids.indexOf(r.scenario_reported)]:t.unknown), t.victim+': '+({adulte:t.adult,enfant:t.child,nourrisson:t.baby,inconnu:t.unknown}[r.victim]||t.unknown), t.conscious+': '+({oui:t.yes,non:t.no,inconnu:t.unknown}[r.consciousness_reported]), t.breathing+': '+({oui:t.yes,non:t.no,inconnu:t.unknown}[r.breathing_normal_reported]), t.confirmCall+': '+(r.call_confirmed?t.yes:t.no), t.landmark+': '+(r.location_reported?.landmark||t.unknown), 'GPS: '+(r.location_reported?.latitude!=null?r.location_reported.latitude+', '+r.location_reported.longitude:t.unknown), r.circumstances_reported, 'UTC: '+r.started_at].filter(Boolean).join('\n')}
@@ -66,33 +85,35 @@ function App(){
     return ()=>window.removeEventListener('offline',offline)
   },[t.unavailable])
   async function request(path,method='GET',body=null,secret=token){
-    const headers={'X-MedAI-Action':'1',...(secret?{Authorization:'Bearer '+secret}:{})}
+    const headers={'X-MedAI-Action':'1',...(secret?{Authorization:'Bearer '+secret}:path==='/sessions'&&body?.save_history?accountAuthHeaders():{})}
     if(body && !(body instanceof FormData))headers['Content-Type']='application/json'
     const r=await fetch('/v1'+path,{method,headers,body:body instanceof FormData?body:body?JSON.stringify(body):undefined,cache:'no-store'})
-    if(!r.ok)throw Error(r.status===409?'revision':t.unavailable)
+    if(!r.ok)throw Error(r.status===409?'revision':r.status===401&&path==='/sessions'?a.invalid:t.unavailable)
     return r.status===204?null:r.json()
   }
   async function perform(fn){
     if(sending.current)return
     sending.current=true;setBusy(true);setError('')
-    try{await fn()}catch(e){setError(e.message==='revision'?'Session modifiée. Actualisez le bilan avant de réessayer.':t.unavailable);if(e.message==='revision'&&s){try{setS(await request('/sessions/'+s.session_id))}catch{}} else if(s){clearApprovedPlayback();setS(prev=>({...prev,protocol:null,choices:[],mode:'blocked',message:t.unavailable}))}}
+    try{await fn()}catch(e){setError(e.message==='revision'?'Session modifiée. Actualisez le bilan avant de réessayer.':e.message===a.invalid?a.invalid:t.unavailable);if(e.message==='revision'&&s){try{setS(await request('/sessions/'+s.session_id))}catch{}} else if(s){clearApprovedPlayback();setS(prev=>({...prev,protocol:null,choices:[],mode:'blocked',message:t.unavailable}))}}
     finally{sending.current=false;setBusy(false)}
   }
-  async function start(initial=''){
+  async function start(initial='',recordVoice=false){
     if(sending.current)return
+    let created=null
     await perform(async()=>{
       setHistoryWarning(false)
       const data=await request('/sessions','POST',{language:lang,save_history:!!account&&saveHistory},'')
-      setToken(data.token);setHistory([]);received(data);setReport(null);setAccountOpen(null)
+      created=data;setToken(data.token);setHistory([]);received(data);setReport(null);setAccountOpen(null)
       if(initial.trim()){
         append('user',initial);setText('')
         try{received(await request('/sessions/'+data.session_id+'/messages','POST',{kind:'text',value:initial,revision:data.revision},data.token))}
         catch(e){append('assistant',t.unavailable);throw e}
       }
     })
+    if(recordVoice&&created)await startRecording(created,created.token)
   }
   async function turn(kind,value=''){
-    if(!s||sending.current)return
+    if(!s||sending.current||recordingLock.current)return
     clearApprovedPlayback()
     const spoken=kind==='scenario'?t.situations[ids.indexOf(value)]:kind==='answer'?s.choices.find(c=>c.id===value)?.label:kind==='call_confirm'?t.confirmCall:kind==='repeat'?t.repeat:value
     await perform(async()=>{
@@ -111,31 +132,57 @@ function App(){
   async function savePosition(coords=null){
     await perform(async()=>{const data=await request('/sessions/'+s.session_id+'/position','POST',{...(coords?{latitude:coords.latitude,longitude:coords.longitude,accuracy_m:coords.accuracy}:s.location?.latitude!=null?{latitude:s.location.latitude,longitude:s.location.longitude,accuracy_m:s.location.accuracy_m}:{}),landmark,revision:s.revision});setS(prev=>({...prev,...data}));setReport(null)})
   }
-  function gps(){if(!navigator.geolocation){setError(t.unavailable);return}navigator.geolocation.getCurrentPosition(p=>savePosition(p.coords),()=>setError(t.unavailable),{enableHighAccuracy:true,timeout:8000,maximumAge:0})}
+  function locate(id){
+    setGpsStatus(local.gpsWaiting)
+    if(!navigator.geolocation){setGpsStatus(local.gpsDenied);return}
+    navigator.geolocation.getCurrentPosition(p=>setPendingGps({id,coords:p.coords}),()=>setGpsStatus(local.gpsDenied),{enableHighAccuracy:true,timeout:8000,maximumAge:0})
+  }
+  useEffect(()=>{setPendingGps(null);setGpsStatus('');if(s?.session_id)locate(s.session_id)},[s?.session_id])
+  useEffect(()=>{
+    if(!s||!pendingGps||pendingGps.id!==s.session_id||busy||recording||recordingLock.current||sending.current)return
+    setPendingGps(null);setGpsStatus('');savePosition(pendingGps.coords)
+  },[pendingGps,busy,recording,s?.session_id,s?.revision])
+  function gps(){if(s)locate(s.session_id)}
   async function voice(){
-    if(recording){recorder.current?.stop();return}
+    if(recording){if(recorder.current?.state==='recording')recorder.current.stop();return}
+    if(s)await startRecording(s,token)
+  }
+  async function startRecording(current,secret){
+    if(recordingLock.current||sending.current)return
+    recordingLock.current=true;setRecording(true);clearApprovedPlayback()
     try{
       if(!navigator.mediaDevices||!window.MediaRecorder)throw Error()
       stream.current=await navigator.mediaDevices.getUserMedia({audio:true})
       const media=new MediaRecorder(stream.current), parts=[]
       recorder.current=media
       media.ondataavailable=e=>{if(e.data.size)parts.push(e.data)}
-      media.onstop=()=>{clearTimeout(timer.current);stream.current?.getTracks().forEach(track=>track.stop());setRecording(false);const form=new FormData();form.append('audio',new Blob(parts,{type:media.mimeType||'audio/webm'}),'recording');perform(async()=>{const result=await request('/sessions/'+s.session_id+'/transcribe','POST',form);setText(result.text)})}
-      media.start();setRecording(true);timer.current=setTimeout(()=>{if(media.state==='recording')media.stop()},20000)
-    }catch{stream.current?.getTracks().forEach(track=>track.stop());setError(t.unavailable)}
+      media.onstop=()=>{
+        clearTimeout(timer.current);stream.current?.getTracks().forEach(track=>track.stop())
+        const form=new FormData();form.append('audio',new Blob(parts,{type:media.mimeType||'audio/webm'}),'recording')
+        perform(async()=>{
+          const result=await request('/sessions/'+current.session_id+'/transcribe','POST',form,secret)
+          const transcript=(result.text||'').trim()
+          if(!transcript){setError(local.voiceEmpty);return}
+          clearApprovedPlayback();append('user',transcript);setText('')
+          const data=await request('/sessions/'+current.session_id+'/messages','POST',{kind:'text',value:transcript.slice(0,1000),revision:current.revision,input_source:'voice'},secret)
+          received(data);setReport(null);speakReply(data,secret)
+        }).finally(()=>{recordingLock.current=false;setRecording(false)})
+      }
+      media.start();timer.current=setTimeout(()=>{if(media.state==='recording')media.stop()},20000)
+    }catch{stream.current?.getTracks().forEach(track=>track.stop());recordingLock.current=false;setRecording(false);setError(t.unavailable)}
   }
   async function close(){clearApprovedPlayback();await perform(async()=>{await request('/sessions/'+s.session_id,'DELETE');setS(null);setToken('');setReport(null);setText('');setLandmark('');setHistory([]);setHistoryWarning(false);if(account)setAccountOpen('history')})}
   return <div className="shell" dir={lang==='fr'?'ltr':'rtl'} lang={lang==='fr'?'fr':'ar'}>
     <header><div className="brand"><span className="brand-mark" aria-hidden="true">✚</span><div><strong>MedAI</strong><small>{t.sub}</small></div></div><label className="language">{t.language}<select value={lang} onChange={e=>setLang(e.target.value)} disabled={!!s||busy}><option value="fr">Français</option><option value="ar">العربية</option><option value="darija">الدارجة</option></select></label><nav className="account-nav" aria-label={a.account}>{account?<button className="secondary account-toggle" onClick={()=>setAccountOpen(v=>v==='history'?null:'history')}>{a.history}</button>:<><button className="secondary account-toggle" onClick={()=>setAccountOpen('login')}>{a.login}</button><button className="primary account-toggle" onClick={()=>setAccountOpen('register')}>{a.register}</button></>}</nav></header>
     <main className={s?"session-main":""}>
-      {!s&&<section className="intro"><h1>{t.title}</h1><p>{t.sub}</p></section>}
-      <section className="emergency" aria-label={t.call}><div className="emergency-heading"><span aria-hidden="true">!</span><div><h2>{t.call}</h2><p>{t.loud}</p></div></div><div className="numbers">{emergency.map(e=><a key={e.number} href={'tel:'+e.number}><strong>{e.number}</strong><small>{e[lang]}</small></a>)}</div>{s&&<button className="call-confirm" disabled={busy||s.call_confirmed} onClick={()=>turn('call_confirm')}>{s.call_confirmed?'✓ '+t.callDone:t.confirmCall}</button>}</section>
+      {!s&&<section className="intro"><div className="intro-copy"><h1>{t.title}</h1><p>{local.protocolNotice}</p></div><div className="hero-mark" aria-hidden="true">✚</div></section>}
+      <section className="emergency" aria-label={t.call}><div className="emergency-heading"><span aria-hidden="true">!</span><div><h2>{t.call}</h2><p>{t.loud}</p></div></div><div className="numbers">{emergency.map(e=><a key={e.number} href={'tel:'+e.number}><strong>{e.number}</strong><small>{e[lang]}</small></a>)}</div>{s&&<button className="call-confirm" disabled={busy||recording||s.call_confirmed} onClick={()=>turn('call_confirm')}>{s.call_confirmed?'✓ '+t.callDone:t.confirmCall}</button>}</section>
       {accountOpen&&<Accounts key={accountOpen} initialMode={accountOpen} lang={lang} account={account} onAccount={user=>{setAccount(user);setSaveHistory(false);setAccountOpen(null)}} active={!!s||busy} onClose={()=>setAccountOpen(null)}/>}
       {error&&<p className="error" role="alert">{error}</p>}
       {historyWarning&&<p className="history-warning" role="status">{a.failed}</p>}
       {!s?<section className="panel welcome"><div className="welcome-top"><div><h2>{t.conversation}</h2><p className="welcome-copy">{t.hint}</p></div>{account&&<div className="connected-account"><strong>{a.connected}</strong><small>{account.email}</small></div>}</div>
       {account&&<div className="history-consent"><label><input type="checkbox" checked={saveHistory} disabled={busy} onChange={e=>setSaveHistory(e.target.checked)}/>{a.consent}</label><small>{a.privacy}</small></div>}
-      <form className="composer landing-composer" onSubmit={e=>{e.preventDefault();if(text.trim())start(text)}}><textarea value={text} onChange={e=>setText(e.target.value)} placeholder={t.input} aria-label={t.input} maxLength={1000} disabled={busy} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();if(text.trim())start(text)}}}/><div><button type="button" className="secondary" disabled={busy} onClick={()=>start()}>{account?t.start:a.guest}</button><button className="primary" disabled={busy||!text.trim()}>{busy?t.waiting:t.send} ↑</button></div></form>
+      <form className="composer landing-composer" onSubmit={e=>{e.preventDefault();if(text.trim())start(text)}}><textarea value={text} onChange={e=>setText(e.target.value)} placeholder={t.input} aria-label={t.input} maxLength={1000} disabled={busy} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();if(text.trim())start(text)}}}/><div><div className="composer-actions"><button type="button" className="secondary" disabled={busy} onClick={()=>start()}>{account?t.start:a.guest}</button><button type="button" className="voice-action" disabled={busy||!health?.asr_model_ready} onClick={()=>start('',true)}>🎙 {local.voiceStart}</button></div><button className="primary" disabled={busy||!text.trim()}>{busy?t.waiting:t.send} ↑</button></div></form>
       {!account&&<div className="account-entry"><div><strong>{a.account}</strong><p>{a.optional}</p></div><div className="account-entry-actions"><button className="secondary" onClick={()=>setAccountOpen('login')}>{a.login}</button><button className="secondary" onClick={()=>setAccountOpen('register')}>{a.register}</button></div></div>}</section>:<>
       <div className="session-layout">
       <section className="panel chat" aria-label={t.conversation}>
@@ -150,8 +197,8 @@ function App(){
           </article>)}
           {busy&&<div className="thinking" role="status">{t.thinking}</div>}
         </div>
-        <div className="chat-bottom">
-        {!s.protocol&&!s.observation_question&&<details className="scenario-picker" open={s.mode==='clarify'&&!s.scenario_confirmed?true:undefined}><summary>{s.scenario&&!s.scenario_confirmed?t.suggestion:t.situation}</summary>
+        <div className="chat-bottom">{health?.tts_ready&&!s.protocol&&<button className="listen-button" disabled={busy||recording} onClick={()=>speakReply()}>🔊 {local.listen}</button>}{audioNotice&&<small className="muted">{local.audioFailed}</small>}
+        {!s.protocol&&!s.observation_question&&<details className="scenario-picker" ><summary>{s.scenario&&!s.scenario_confirmed?t.suggestion:t.situation}</summary>
         <div className="scenario-grid">{(s.scenario_options||ids.map((id,i)=>({id,label:t.situations[i]}))).map(o=><button className={s.scenario===o.id?'scenario selected':'scenario'} key={o.id} disabled={busy||recording} onClick={()=>turn('scenario',o.id)}>{o.label}</button>)}</div></details>}
         {s.observation_question&&<div className="choices observation-choices">{s.observation_options.map(c=><button key={c.id} disabled={busy||recording} className="secondary" onClick={()=>turn('text',c.label)}>{c.label}</button>)}</div>}
         {s.protocol&&<div className="step"><small>{s.protocol.fiche_id} · {s.protocol.version} · {s.protocol.step_id}</small><div className="choices">{s.choices.map(c=><button key={c.id} disabled={busy||recording} className="primary" onClick={()=>turn('answer',c.id)}>{c.label}</button>)}<button className="secondary" disabled={busy||recording} onClick={()=>turn('repeat')}>{t.repeat}</button>{s.protocol.has_audio&&<button className="secondary" disabled={busy} onClick={playApproved}>🔊 Audio</button>}{s.protocol.metronome_bpm&&<button className="secondary" onClick={toggleMetronome}>{metronome?'■':'▶'} Métronome</button>}</div></div>}
@@ -160,11 +207,11 @@ function App(){
       </section>
       <aside className="session-sidebar" aria-label={t.actions}>
       <section className="panel"><h2>{t.situationNote}</h2><div className="fields"><label>{t.victim}<select value={obs.victim} onChange={e=>setObs({...obs,victim:e.target.value})}>{[['inconnu',t.unknown],['adulte',t.adult],['enfant',t.child],['nourrisson',t.baby]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>{[['consciousness',t.conscious],['breathing_normal',t.breathing]].map(([key,label])=><label key={key}>{label}<select value={obs[key]} onChange={e=>setObs({...obs,[key]:e.target.value})}><option value="inconnu">{t.unknown}</option><option value="oui">{t.yes}</option><option value="non">{t.no}</option></select></label>)}</div><label>{t.input}<input value={obs.circumstances} maxLength={250} onChange={e=>setObs({...obs,circumstances:e.target.value})}/></label><button className="secondary" disabled={busy||recording} onClick={saveObs}>{t.save}</button></section>
-      <section className="panel"><div className="panel-top"><h2>{t.gps}</h2><button className="secondary" disabled={busy||recording} onClick={gps}>{t.gps}</button></div>{s.location&&<p className="position">{s.location.latitude!=null?Number(s.location.latitude).toFixed(5)+', '+Number(s.location.longitude).toFixed(5):''} {s.location.landmark}</p>}<form className="position-form" onSubmit={e=>{e.preventDefault();savePosition()}}><input aria-label={t.landmark} placeholder={t.landmark} value={landmark} maxLength={250} onChange={e=>setLandmark(e.target.value)}/><button className="secondary" disabled={busy||recording||!landmark.trim()}>{t.save}</button></form></section>
+      <section className="panel"><div className="panel-top"><h2>{t.gps}</h2><button className="secondary" disabled={busy||recording} onClick={gps}>{t.gps}</button></div>{s.location&&<p className="position">{s.location.latitude!=null?Number(s.location.latitude).toFixed(5)+', '+Number(s.location.longitude).toFixed(5):''} {s.location.landmark}</p>}{gpsStatus&&<small className="muted" role="status">{gpsStatus}</small>}<form className="position-form" onSubmit={e=>{e.preventDefault();savePosition()}}><input aria-label={t.landmark} placeholder={t.landmark} value={landmark} maxLength={250} onChange={e=>setLandmark(e.target.value)}/><button className="secondary" disabled={busy||recording||!landmark.trim()}>{t.save}</button></form></section>
       <section className="panel"><div className="panel-top"><h2>{t.report}</h2><button className="secondary" disabled={busy||recording} onClick={()=>perform(async()=>setReport(await request('/sessions/'+s.session_id+'/bilan')))}>{t.report}</button></div>{report&&<><pre>{reportText(report)}</pre><button className="secondary" onClick={()=>navigator.clipboard.writeText(reportText(report)).catch(()=>setError(t.unavailable))}>{t.copy}</button></>}</section>
       <button className="finish" onClick={close} disabled={busy||recording}>{t.finish}</button>
       </aside></div></>}
-    </main><footer>MedAI 2.2.0 · ENSA Tanger</footer>
+    </main><footer>MedAI 3.0.0 · ENSA Tanger</footer>
   </div>
 }
 export default App

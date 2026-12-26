@@ -137,6 +137,7 @@ def observe(session_id: str, body: Observations, request: Request, token: str = 
         s.scenario_confirmed = False
     s.victim, s.consciousness, s.breathing_normal = body.victim, body.consciousness, body.breathing_normal
     s.reported_fields = ["victim", "consciousness", "breathing_normal"]
+    s.pending_observation = None
     s.circumstances = redact(body.circumstances)
     s.revision += 1
     save(request, s, token, body.revision)

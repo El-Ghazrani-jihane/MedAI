@@ -28,9 +28,17 @@ def require_action(request):
     if request.headers.get("X-MedAI-Action") != "1":
         raise HTTPException(403, "Action non autorisée")
 
+def account_token(request):
+    authorization = request.headers.get("authorization", "")
+    if authorization:
+        # Un jeton de compte explicite est prioritaire. Jamais de repli vers
+        # le cookie si le jeton fourni est invalide.
+        return authorization[7:] if authorization.startswith("Bearer ") else None
+    return request.cookies.get(COOKIE)
+
 def account(request, required=True):
     try:
-        owner = request.app.state.accounts.identify(request.cookies.get(COOKIE))
+        owner = request.app.state.accounts.identify(account_token(request))
     except Exception:
         raise HTTPException(503, "Compte indisponible ; le mode invité reste accessible")
     if required and not owner:
@@ -42,7 +50,9 @@ def authenticate(request, response, credentials, register):
     store = request.app.state.accounts
     try:
         owner = (store.register if register else store.login)(credentials.email, credentials.password)
-        store.revoke(request.cookies.get(COOKIE))
+        store.revoke(account_token(request))
+        if request.cookies.get(COOKIE) != account_token(request):
+            store.revoke(request.cookies.get(COOKIE))
         token = store.issue(owner)
     except DuplicateAccount:
         raise HTTPException(409, "Impossible de créer ce compte")
@@ -52,7 +62,7 @@ def authenticate(request, response, credentials, register):
         raise HTTPException(503, "Compte indisponible ; utilisez le mode invité")
     response.set_cookie(COOKIE, token, max_age=AUTH_HOURS*3600, httponly=True, samesite="strict",
                         secure=settings.APP_ENV != "development" or request.url.scheme == "https", path="/v1")
-    return {"email": owner["email"]}
+    return {"email": owner["email"], "account_token": token, "token_type": "Bearer", "expires_in": AUTH_HOURS*3600}
 
 @router.post("/accounts/register", status_code=201)
 def register(body: Credentials, request: Request, response: Response):
@@ -70,7 +80,9 @@ def me(request: Request):
 def logout(request: Request, response: Response):
     require_action(request)
     try:
-        request.app.state.accounts.revoke(request.cookies.get(COOKIE))
+        request.app.state.accounts.revoke(account_token(request))
+        if request.cookies.get(COOKIE) != account_token(request):
+            request.app.state.accounts.revoke(request.cookies.get(COOKIE))
     except Exception:
         raise HTTPException(503, "Déconnexion indisponible ; réessayez")
     response.delete_cookie(COOKIE, path="/v1", httponly=True, samesite="strict")

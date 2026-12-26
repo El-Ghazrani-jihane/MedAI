@@ -158,3 +158,13 @@ récupérer et indexer le PDF, sans recalculer les embeddings déjà compatibles
 Extraction vérifiée localement sur ce fichier avec PyMuPDF 1.26.6 :
 594 pages, 1 326 blocs documentaires, zéro erreur de lecture. Le total
 attendu avec les 472 blocs existants est de 1 798 points après indexation.
+
+## MedAI v3 — branche agentAi
+
+Le parcours d'inscription, la conversation texte/voix avec confirmation, la
+synthèse vocale locale et la nouvelle interface sont documentés dans
+[AGENTAI_AUDIT.md](AGENTAI_AUDIT.md). Après avoir basculé sur `agentAi`,
+lancer `powershell -ExecutionPolicy Bypass -File .\scripts\update-medai-chat.ps1`.
+Conserver les volumes, les modèles téléchargés et les PDF. Le prototype
+reste non certifié ; la collection documentaire n'autorise pas le guidage
+médical sans fiches signées.
