@@ -57,3 +57,9 @@ collection clinique pour la démonstration.
 Pendant l'attente de la validation, l'interface peut démontrer la
 classification, la collecte déclarative conversationnelle, le bilan
 et le mode compte/historique sans produire de gestes médicaux.
+
+Mise à jour 3.1 : les six brouillons contiennent des **blocs de relecture**
+sourcés (champ `review_candidate`), dont un premier rattachement aux chunks
+ERC vérifiables. Les étapes exécutables restent volontairement vides.
+Voir [GUIDAGE_A_VALIDER.md](../../GUIDAGE_A_VALIDER.md) pour la progression
+vers le guidage véritable.

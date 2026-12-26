@@ -6,7 +6,8 @@ from app.agent.graph import now, public_view, reset_guidance
 from app.services.session_store import SessionMissing, RevisionConflict
 from app.services.bilan_service import bilan
 from app.services.classifier import redact, SCENARIOS
-from app.routes.accounts import account, require_action
+from app.routes.accounts import account, require_action, account_token
+from app.services.accounts import token_hash
 from app.templates.messages import LABELS, OBS_LABELS, QUESTIONS
 
 router = APIRouter(prefix="/v1")
@@ -61,6 +62,7 @@ def start(body: StartSession, request: Request, tasks: BackgroundTasks):
     if body.save_history:
         require_action(request)
         s.history_owner = account(request)["id"]
+        s.history_token_digest = token_hash(account_token(request))
     try:
         token = request.app.state.store.create(s)
     except Exception:
@@ -79,11 +81,11 @@ def start(body: StartSession, request: Request, tasks: BackgroundTasks):
 def verified_view(request, s):
     # Reverify approved content on every retrieval, without advancing the graph.
     protocol = None
-    if s.mode == "guidance" and s.scenario_confirmed:
+    if s.mode in ("guidance", "blocked") and s.scenario_confirmed:
         from app.guardrails.protocols import digest
         try:
             candidate = request.app.state.registry.find(s.scenario, s.victim, s.language)
-            if candidate and candidate.applicable(s) and digest(candidate) == s.protocol_digest:
+            if candidate and candidate.applicable(s) and (s.mode == "blocked" or digest(candidate) == s.protocol_digest):
                 protocol = candidate
         except Exception:
             pass
@@ -111,8 +113,8 @@ def message(session_id: str, body: Turn, request: Request, tasks: BackgroundTask
         elif body.kind not in ("text", "answer"):
             value = {"call_confirm":"[Appel déclaré]", "repeat":"[Répéter]"}.get(body.kind, body.kind)
         try:
-            view["history_saved"] = request.app.state.accounts.archive_turn(result["session"], value, view,
-                clinical=body.kind == "answer" or (body.kind == "repeat" and s.mode == "guidance"))
+            view["history_saved"] = bool(s.history_token_digest) and request.app.state.accounts.archive_turn(result["session"], value, view,
+                clinical=body.kind == "answer" or s.mode == "guidance")
         except Exception:
             view["history_saved"] = False
     view["response_ms"] = round((perf_counter() - started) * 1000)
@@ -137,6 +139,8 @@ def observe(session_id: str, body: Observations, request: Request, token: str = 
         s.scenario_confirmed = False
     s.victim, s.consciousness, s.breathing_normal = body.victim, body.consciousness, body.breathing_normal
     s.reported_fields = ["victim", "consciousness", "breathing_normal"]
+    s.unanswered_fields = []
+    s.triage_retries = 0
     s.pending_observation = None
     s.circumstances = redact(body.circumstances)
     s.revision += 1
@@ -147,7 +151,7 @@ def observe(session_id: str, body: Observations, request: Request, token: str = 
         summary = " / ".join(QUESTIONS[s.language][key] + " " + OBS_LABELS[s.language][getattr(s, key)]
                             for key in ("victim", "consciousness", "breathing_normal"))
         try:
-            view["history_saved"] = request.app.state.accounts.archive_turn(s, summary, view)
+            view["history_saved"] = bool(s.history_token_digest) and request.app.state.accounts.archive_turn(s, summary, view)
         except Exception:
             view["history_saved"] = False
     return view

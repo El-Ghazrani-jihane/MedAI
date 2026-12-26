@@ -19,5 +19,54 @@
     "adaptation au contexte marocain",
     "versions FR/AR/darija validées",
     "validation signée et tests de sécurité"
-  ]
+  ],
+  "review_candidate": {
+    "not_executable": true,
+    "source": "IFRC International First Aid, Resuscitation and Education Guidelines 2025.pdf",
+    "physical_pdf_pages": [
+      152,
+      153,
+      154,
+      155,
+      156,
+      157,
+      158
+    ],
+    "linkage": "IFRC_official_online_pages_need_local_chunk_ids",
+    "blocks": [
+      {
+        "id": "eligibility",
+        "subject_to_review": "Absence de réponse avec respiration normale",
+        "source_physical_pages": [
+          152,
+          153
+        ],
+        "required_clinical_decision": "Vérifier distinction respiration absente/anormale ; cas de traumatisme."
+      },
+      {
+        "id": "position",
+        "subject_to_review": "Maintien des voies aériennes / position latérale",
+        "source_physical_pages": [
+          152,
+          153
+        ],
+        "required_clinical_decision": "Valider les contre-indications et les variantes (traumatisme, grossesse, groupe de victime)."
+      },
+      {
+        "id": "monitor",
+        "subject_to_review": "Surveillance et changement de scénario",
+        "source_physical_pages": [
+          153,
+          154
+        ],
+        "required_clinical_decision": "Valider transition si respiration ou réponse change ; ne pas répéter un geste devenu inapplicable."
+      }
+    ],
+    "required_before_signing": [
+      "texte final FR/AR/darija et validation des traductions",
+      "conditions d’entrée et d’exclusion pour chaque groupe",
+      "transitions et contrôles de changement des observations",
+      "tests cliniques, audio validé, droits et adaptation au Maroc"
+    ]
+  }
 }

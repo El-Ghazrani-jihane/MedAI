@@ -54,6 +54,12 @@ class SessionState(StrictModel):
     language: Language
     revision: int = 0
     history_owner: str | None = None
+    history_token_digest: str | None = None
+    triage: bool = False
+    triage_seen: bool = False
+    triage_retries: int = Field(default=0, ge=0, le=2)
+    unanswered_fields: list[Literal["victim", "consciousness", "breathing_normal"]] = Field(default_factory=list, max_length=3)
+    pending_guidance: dict | None = None
     pending_observation: dict | None = None
     scenario: Scenario | None = None
     classification: str = "none"

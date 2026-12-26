@@ -5,24 +5,26 @@ Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
     if (!$NoRebuild) {
         # Les services de stockage deja en cours ne sont ni reconstruits ni recrees.
-        docker compose --profile llm up -d --build --force-recreate --no-deps api frontend ollama proxy
+        docker compose --profile llm up -d --no-deps ollama proxy
+        if ($LASTEXITCODE -ne 0) { throw "Demarrage Ollama/proxy en echec." }
+        docker compose --profile llm up -d --build --force-recreate --no-deps api frontend
         if ($LASTEXITCODE -ne 0) { throw "Reconstruction MedAI en echec." }
     }
     $Base = "http://127.0.0.1:5173"
     $Ready = $false
     for ($i=0; $i -lt 45; $i++) {
         try {
-            $Page = Invoke-WebRequest -UseBasicParsing "$Base/?v=3.0.0" -Headers @{"Cache-Control"="no-cache"} -TimeoutSec 5
+            $Page = Invoke-WebRequest -UseBasicParsing "$Base/?v=3.1.0" -Headers @{"Cache-Control"="no-cache"} -TimeoutSec 5
             $Health = Invoke-RestMethod "$Base/v1/health" -TimeoutSec 8
-            if ($Page.Content -match 'name="medai-build" content="3\.0\.0"' -and $Health.version -eq "3.0.0" -and $Health.redis -and $Health.qdrant.status -eq "ok") {
+            if ($Page.Content -match 'name="medai-build" content="3\.1\.0"' -and $Health.version -eq "3.1.0" -and $Health.redis -and $Health.qdrant.status -eq "ok") {
                 $Ready = $true
                 break
             }
         } catch {}
         Start-Sleep -Seconds 2
     }
-    if (!$Ready) { throw "Interface ou API 3.0.0 non disponible. Verifiez git branch, docker compose ps et logs api frontend." }
-    Write-Host "Frontend et API 3.0.0 : OK."
+    if (!$Ready) { throw "Interface ou API 3.1.0 non disponible. Verifiez git branch, docker compose ps et logs api frontend." }
+    Write-Host "Frontend et API 3.1.0 : OK."
     Write-Host "Qdrant : $($Health.qdrant.documentary_points) points documentaires ; Redis : OK."
     # Un appel anonyme ne peut pas recuperer un compte : verifie que la route de compte existe.
     try {
@@ -57,6 +59,21 @@ try {
     } finally {
         Invoke-RestMethod "$Base/v1/sessions/$($Session.session_id)" -Headers $Headers -Method Delete | Out-Null
     }
-    Write-Host "Ouvrez http://127.0.0.1:5173/?v=3.0.0 et faites Ctrl+F5. Le pied de page doit indiquer MedAI 3.0.0."
+    # Regression : phrase paniquee sans symptome precis, puis dialogue naturel.
+    $Session = Invoke-RestMethod "$Base/v1/sessions" -Method Post -ContentType "application/json" -Body '{"language":"fr"}'
+    $Headers = @{Authorization = "Bearer " + $Session.token}
+    try {
+        $Body = @{kind="text";value="Une personne est en train de mourir";revision=$Session.revision} | ConvertTo-Json
+        $Result = Invoke-RestMethod "$Base/v1/sessions/$($Session.session_id)/messages" -Method Post -Headers $Headers -ContentType "application/json" -Body $Body
+        if ($Result.classification -ne "distress" -or $Result.observation_question -ne "consciousness" -or $Result.protocol) { throw "Triage de detresse non conforme." }
+        Write-Host "Detresse : $($Result.response_ms) ms ; question conscience OK."
+        $Body = @{kind="text";value="Il ne repond plus";revision=$Result.revision} | ConvertTo-Json
+        $Result = Invoke-RestMethod "$Base/v1/sessions/$($Session.session_id)/messages" -Method Post -Headers $Headers -ContentType "application/json" -Body $Body
+        if ($Result.observation_question -ne "breathing_normal" -or $Result.observations.consciousness -ne "non" -or $Result.protocol) { throw "Progression de dialogue non conforme." }
+        Write-Host "Dialogue : question respiration OK ; aucun geste invente."
+    } finally {
+        Invoke-RestMethod "$Base/v1/sessions/$($Session.session_id)" -Headers $Headers -Method Delete | Out-Null
+    }
+    Write-Host "Ouvrez http://127.0.0.1:5173/?v=3.1.0 et faites Ctrl+F5. Le pied de page doit indiquer MedAI 3.1.0."
     Write-Host "Ne pas relancer les embeddings ou supprimer les volumes."
 } finally { Pop-Location }

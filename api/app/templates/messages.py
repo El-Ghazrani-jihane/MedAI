@@ -8,7 +8,7 @@ MESSAGES = {
     "fr": {
         "welcome": "Appelez les secours maintenant, mettez le téléphone en haut-parleur et suivez le régulateur.",
         "clarify": "Quel type de situation observez-vous ? Si vous doutez, restez en ligne avec les secours.",
-        "blocked": "Restez en contact avec les secours : suivez les instructions du régulateur. Je peux vous aider à transmettre votre bilan.",
+        "blocked": "Transmettez ce bilan au régulateur maintenant. Cette situation nécessite une fiche de secours approuvée ; aucun geste automatique n'est disponible ici. Suivez ses instructions.",
         "complete": "Restez en ligne avec les secours. Votre bilan peut être transmis au régulateur.",
         "confirm": "Utilisez les boutons pour confirmer votre réponse. Ne devinez pas si vous avez un doute.",
         "unavailable": "Le service est indisponible. Appelez les secours et suivez leurs instructions.",
@@ -16,7 +16,7 @@ MESSAGES = {
     "ar": {
         "welcome": "اتصل بالطوارئ الآن، شغّل مكبر الصوت واتبع تعليمات المجيب.",
         "clarify": "ما نوع الحالة التي تلاحظها؟ إذا كنت غير متأكد فابق على اتصال بالطوارئ.",
-        "blocked": "ابق على اتصال بالطوارئ واتبع تعليمات المجيب. يمكنني مساعدتك في نقل ملخص الحالة.",
+        "blocked": "انقل الملخص إلى المجيب الآن. لا توجد تعليمات إسعاف معتمدة لهذه الحالة هنا. اتبع تعليماته.",
         "complete": "ابق على اتصال بالطوارئ. يمكنك نقل ملخص الحالة للمجيب.",
         "confirm": "استخدم الأزرار لتأكيد الإجابة. لا تخمّن إذا كنت غير متأكد.",
         "unavailable": "الخدمة غير متاحة. اتصل بالطوارئ واتبع تعليماتهم.",
@@ -24,7 +24,7 @@ MESSAGES = {
     "darija": {
         "welcome": "عيط للإسعاف دابا، دير الهاتف فالسبيكر وتبع تعليمات اللي جاوبك.",
         "clarify": "شنو الحالة اللي كتشوف؟ إلا ما كنتيش متأكد بقى مع الإسعاف فالتليفون.",
-        "blocked": "بقى مع الإسعاف وتبع تعليماتهم. نقدر نعاونك تعطيهم ملخص الحالة.",
+        "blocked": "قول هاد الملخص للإسعاف دابا. ما كايناش تعليمات مصادق عليها لهاد الحالة هنا. تبع تعليماتهم.",
         "complete": "بقى مع الإسعاف فالتليفون. تقدر تعطيهم ملخص الحالة.",
         "confirm": "استعمل الأزرار باش تأكد الجواب. إلا كنت شاك ما تخمنش.",
         "unavailable": "الخدمة ما خداماش. عيط للإسعاف وتبع تعليماتهم.",
@@ -119,4 +119,53 @@ VOICE_RETRY = {
     "fr": "Confirmez par oui ou non pour éviter une erreur de transcription. ",
     "ar": "أكد بنعم أو لا لتجنب خطأ في التعرف على الصوت. ",
     "darija": "أكد بآه ولا لا باش ما يكونش غلط فالصوت. ",
+}
+
+
+# Les formulations ci-dessous recueillent des faits et transmettent l'urgence.
+# ERC Guidelines 2025 Adult BLS, pages PDF 22–24 (appel, conscience, respiration).
+URGENT_ACK = {
+    "fr": "Je prends cette situation au sérieux. Appelez les secours sans attendre et activez le haut-parleur. ",
+    "ar": "آخذ هذه الحالة بجدية. اتصل بالطوارئ فورًا وشغّل مكبر الصوت. ",
+    "darija": "هاد الحالة خاصها الاهتمام دابا. عيط للإسعاف بلا ما تسنى ودير السبيكر. ",
+}
+UNKNOWN_ACK = {
+    "fr": "Je ne peux pas confirmer la cause avec certitude, mais je peux vous aider à transmettre les signes essentiels. ",
+    "ar": "لا أستطيع تأكيد السبب، لكن يمكنني مساعدتك في نقل العلامات المهمة. ",
+    "darija": "ما نقدرش نأكد السبب، ولكن نقدر نعاونك توصل العلامات المهمة. ",
+}
+TRIAGE_RETRY = {
+    "fr": "Je comprends. Répondez seulement par oui, non ou « je ne sais pas » (pour l'âge, adulte, enfant ou nourrisson). ",
+    "ar": "فهمت. أجب فقط بنعم أو لا أو لا أعرف (العمر: بالغ أو طفل أو رضيع). ",
+    "darija": "فهمت. جاوب غير بآه ولا لا ولا ما عارفش (العمر: كبير ولا طفل ولا رضيع). ",
+}
+TRIAGE_SKIP = {
+    "fr": "Je laisse cette information inconnue plutôt que de deviner. ",
+    "ar": "سأترك هذه المعلومة غير معروفة بدل التخمين. ",
+    "darija": "غادي نخلي هاد المعلومة مجهولة بلا ما نخمن. ",
+}
+TRIAGE_DONE = {
+    "fr": "Transmettez ces observations au régulateur maintenant. Ne raccrochez pas ; suivez ses instructions. Vous pouvez préciser un signe ou consulter le bilan.",
+    "ar": "انقل هذه المعلومات إلى المجيب الآن. ابق على اتصال واتبع تعليماته. يمكنك إضافة علامة أو قراءة الملخص.",
+    "darija": "قول هاد المعلومات للإسعاف دابا. بقى معاه فالتليفون وتبع تعليماتو. تقدر تزيد علامة ولا تشوف الملخص.",
+}
+CRITICAL_REPORT = {
+    "fr": "Dites immédiatement au régulateur que la personne ne répond pas ou que sa respiration n’est pas normale, selon ce que vous avez observé. ",
+    "ar": "أخبر المجيب فورًا بعدم الاستجابة أو التنفس غير الطبيعي حسب ملاحظتك. ",
+    "darija": "قول للإسعاف دابا واش المصاب ما كيجاوبش ولا النفس ديالو ماشي عادي، على حساب اللي شفتي. ",
+}
+GUIDANCE_OFFER = {
+    "fr": "Une fiche approuvée correspond aux observations. Dites « démarrer le guidage » ou utilisez le bouton de démarrage.",
+    "ar": "توجد بطاقة معتمدة توافق الملاحظات. قل « ابدأ الإرشاد » أو استخدم زر البدء.",
+    "darija": "كاينة بطاقة مصادق عليها كتناسب المعلومات. قول « بدا التوجيه » ولا ضغط على زر البدء.",
+}
+GUIDANCE_START = {
+    "fr": "Confirmez-vous que vous souhaitez démarrer cette fiche ? Répondez oui ou non.",
+    "ar": "هل تؤكد بدء هذه البطاقة؟ أجب بنعم أو لا.",
+    "darija": "واش كتأكد بغيتي تبدا هاد البطاقة؟ جاوب آه ولا لا.",
+}
+GUIDANCE_CHOICE = {
+    "fr": "Choix entendu : « {answer} ». Confirmez par oui ou non.",
+    "ar": "سمعت الخيار « {answer} ». أكد بنعم أو لا.",
+    "darija": "سمعت الاختيار « {answer} ». أكد بآه ولا لا.",
 }

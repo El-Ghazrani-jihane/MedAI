@@ -7,7 +7,8 @@ from app.schemas.agent import SessionState, Turn
 from app.guardrails.protocols import Protocol, digest
 from app.services.classifier import SCENARIOS, normalized, redact
 import re
-from app.templates.messages import MESSAGES, EMERGENCY, LABELS, QUESTIONS, OBS_LABELS, SUGGESTED, OBS_NOTICE, REPORT_PREFIX, CONFIRMATION, OBSERVATION_ALIASES, CHAT_INTRO, UNCLEAR_ANSWER, CLASSIFICATION_FALLBACK, VOICE_CONFIRM, VOICE_RETRY
+from app.services.triage_nlp import urgent_intent, explicit_observation, wants_guidance
+from app.templates.messages import MESSAGES, EMERGENCY, LABELS, QUESTIONS, OBS_LABELS, SUGGESTED, OBS_NOTICE, REPORT_PREFIX, CONFIRMATION, OBSERVATION_ALIASES, CHAT_INTRO, UNCLEAR_ANSWER, CLASSIFICATION_FALLBACK, VOICE_CONFIRM, VOICE_RETRY, URGENT_ACK, UNKNOWN_ACK, TRIAGE_RETRY, TRIAGE_SKIP, TRIAGE_DONE, CRITICAL_REPORT, GUIDANCE_OFFER, GUIDANCE_START, GUIDANCE_CHOICE
 
 def now():
     return datetime.now(timezone.utc).isoformat()
@@ -24,12 +25,14 @@ def reset_guidance(s):
     s.protocol_id = s.protocol_version = s.protocol_digest = s.step_id = None
     s.mode = "clarify"
     s.pending_observation = None
+    s.pending_guidance = None
 
 def observation_question(s: SessionState):
-    if s.mode != "blocked" or not s.scenario_confirmed:
+    if s.mode != "blocked" or not (s.scenario_confirmed or s.triage):
         return None
-    return next((key for key in ("victim", "consciousness", "breathing_normal")
-                 if key not in s.reported_fields and getattr(s, key) == "inconnu"), None)
+    order = ("consciousness", "breathing_normal", "victim") if s.triage else ("victim", "consciousness", "breathing_normal")
+    return next((key for key in order
+                 if key not in s.reported_fields and key not in s.unanswered_fields and getattr(s, key) == "inconnu"), None)
 
 def observation_choices(s: SessionState, key: str):
     values = ("adulte", "enfant", "nourrisson", "inconnu") if key == "victim" else ("oui", "non", "inconnu")
@@ -53,7 +56,7 @@ def observation_answer(s: SessionState, key: str, text: str):
         # Une hésitation ou une négation n'est pas une déclaration de groupe.
         if len(hits) == 1 and not re.search(r"\b(peut etre|pas|ou|incertain|doute|probablement|لا|ولا)\b", n):
             return hits[0]
-    return None
+    return explicit_observation(key, text)
 
 def text_key(text):
     return " ".join(normalized(text).split())
@@ -76,21 +79,39 @@ def public_view(s: SessionState, protocol: Protocol | None = None):
         choices = [{"id": c.id, "label": c.labels[s.language]} for c in step.choices]
         ref = {"fiche_id": protocol.fiche_id, "version": protocol.version,
                "step_id": step.id, "digest": digest(protocol),
-               "has_audio": s.language in step.audio, "metronome_bpm": step.metronome_bpm}
+               "has_audio": s.language in step.audio, "metronome_bpm": step.metronome_bpm,
+               "sources": [{"page": r.page, "chunk_id": str(r.chunk_id), "source_sha256": r.source_sha256} for r in step.sources]}
     elif s.mode == "guidance":
         message = MESSAGES[s.language]["blocked"]
+    available = bool(protocol and s.mode == "blocked" and s.scenario_confirmed and protocol.applicable(s))
+    pending = s.pending_guidance if protocol and s.pending_guidance and s.pending_guidance.get("digest") == digest(protocol) else None
     question = observation_question(s)
-    if question:
+    if pending and pending["kind"] == "start":
+        message = GUIDANCE_START[s.language]
+    elif pending and pending["kind"] == "choice" and ref:
+        choice = next((c for c in protocol.step(s.step_id).choices if c.id == pending.get("choice_id")), None)
+        if choice:
+            message = GUIDANCE_CHOICE[s.language].format(answer=choice.labels[s.language])
+            ref["has_audio"] = False
+            ref["metronome_bpm"] = None
+            choices = []
+    elif question:
         if s.pending_observation and s.pending_observation.get("key") == question:
             message = VOICE_CONFIRM[s.language].format(answer=OBS_LABELS[s.language][s.pending_observation["value"]])
         else:
             message = QUESTIONS[s.language][question]
-    elif s.mode == "blocked" and s.scenario_confirmed:
+            if s.triage and not s.reported_fields and not s.unanswered_fields:
+                message = (URGENT_ACK if s.classification == "distress" else UNKNOWN_ACK)[s.language] + message
+            elif s.triage and (s.consciousness == "non" or s.breathing_normal == "non"):
+                message = CRITICAL_REPORT[s.language] + message
+    elif available:
+        message = GUIDANCE_OFFER[s.language]
+    elif s.mode == "blocked" and (s.scenario_confirmed or s.triage):
         # Synthèse déterministe des réponses déclarées, pas de diagnostic.
         lines = [REPORT_PREFIX[s.language]]
         for key in ("victim", "consciousness", "breathing_normal"):
             lines.append(QUESTIONS[s.language][key] + " " + OBS_LABELS[s.language][getattr(s, key)])
-        message = "\n".join(lines + ["", MESSAGES[s.language]["blocked"]])
+        message = "\n".join(lines + ["", TRIAGE_DONE[s.language] if s.triage else MESSAGES[s.language]["blocked"]])
     elif s.mode == "clarify" and s.scenario and not s.scenario_confirmed:
         message = SUGGESTED[s.language].format(scenario=LABELS[s.language][SCENARIOS.index(s.scenario)])
     elif s.mode == "clarify" and s.classification in ("timeout", "busy", "unavailable"):
@@ -105,6 +126,7 @@ def public_view(s: SessionState, protocol: Protocol | None = None):
             "message": message, "choices": choices, "protocol": ref,
             "observation_question": question,
             "voice_confirmation": bool(s.pending_observation),
+            "urgent_triage": s.triage, "guidance_available": available, "guidance_confirmation": bool(pending),
             "observation_options": ([{"id": v, "label": OBS_LABELS[s.language][v]} for v in ("oui","non")] if s.pending_observation else observation_choices(s, question) if question else []),
             "observations": {"victim": s.victim, "consciousness": s.consciousness, "breathing_normal": s.breathing_normal, "circumstances": s.circumstances},
             "scenario": s.scenario, "scenario_confirmed": s.scenario_confirmed,
@@ -114,6 +136,37 @@ def public_view(s: SessionState, protocol: Protocol | None = None):
             "location": s.location, "notice": "prototype_non_clinique" if not ref else "approved_protocol"}
 
 def build_graph(classifier, registry):
+    def begin_triage(s, text, method):
+        reset_guidance(s)
+        s.mode = "blocked"
+        s.triage = True
+        s.scenario = None
+        s.scenario_confirmed = False
+        s.classification = method
+        s.triage_retries = 0
+        if not s.circumstances:
+            s.circumstances = redact(text)[:250]
+
+    def after_observation(s):
+        s.triage_retries = 0
+        # Deux observations déclarées peuvent orienter la recherche, sans diagnostic.
+        # Toujours proposer et demander une confirmation, jamais déclencher une fiche.
+        if s.triage and not observation_question(s) and s.consciousness == "non" and s.breathing_normal == "non":
+            s.triage = False
+            s.scenario = "arret_cardiaque"
+            s.scenario_confirmed = False
+            s.classification = "declared_observations"
+            s.mode = "clarify"
+            return "report"
+        return "resolve" if s.scenario_confirmed else "report"
+
+    def record_observation(s, key, answer):
+        setattr(s, key, answer)
+        if key not in s.reported_fields:
+            s.reported_fields.append(key)
+        if key in s.unanswered_fields:
+            s.unanswered_fields.remove(key)
+
     def route(state):
         s = state["session"].model_copy(deep=True)
         t = state["turn"]
@@ -122,54 +175,67 @@ def build_graph(classifier, registry):
             s.called_at = s.called_at or now()
             return {"session": s, "route": "resolve"}
         if t.kind == "text":
-            # Une transcription n'est pas une observation clinique confirmée.
+            if s.pending_guidance or s.mode == "guidance" or wants_guidance(t.value):
+                return {"session": s, "route": "resolve"}
             if s.pending_observation:
                 p = s.pending_observation
                 confirmation = explicit_confirmation(t.value)
                 if confirmation == "oui":
                     s.pending_observation = None
                     if observation_question(s) == p["key"]:
-                        setattr(s, p["key"], p["value"])
-                        if p["key"] not in s.reported_fields:
-                            s.reported_fields.append(p["key"])
-                    return {"session": s, "route": "report"}
+                        record_observation(s, p["key"], p["value"])
+                    return {"session": s, "route": after_observation(s)}
                 if confirmation == "non":
                     s.pending_observation = None
                     return {"session": s, "route": "report"}
-                # Un nouveau message annule la proposition et est analysé normalement.
                 s.pending_observation = None
-            # Danger or any new observation halts guidance pending explicit confirmation.
-            # "repeat" is an explicit fixed command only.
             if t.value.casefold().strip() in ("répète", "repete", "repeat", "أعد", "عاود"):
                 return {"session": s, "route": "resolve"}
-            # Confirmation textuelle = bilan seulement. Une fiche clinique ne démarre
-            # jamais sur cette branche : resolve exige toujours kind="scenario".
             if s.mode == "clarify" and s.scenario and not s.scenario_confirmed:
                 confirmation = explicit_confirmation(t.value)
                 if confirmation == "oui":
                     s.scenario_confirmed = True
                     return {"session": s, "route": "resolve"}
                 if confirmation == "non":
-                    s.scenario = None
+                    begin_triage(s, t.value, "unknown")
                     return {"session": s, "route": "report"}
-            if s.mode != "guidance" and text_key(t.value) in {
-                "bonjour", "salut", "salam", "سلام", "مرحبا", "bonjour medai", "merci", "شكرا", "شكرا بزاف", "qui es tu", "c est quoi medai", "comment utiliser medai", "comment ca marche", "bonjour j ai besoin d aide",
-                "bilan", "resume", "donne moi le bilan", "quel est le bilan",
-                "que dois je faire", "que faire", "que puis je faire", "et maintenant", "aide moi", "aidez moi", "j ai besoin d aide", "aide", "ساعدني", "شنو ندير", "ملخص الحالة",
-            }:
-                return {"session": s, "route": "report"}
             question = observation_question(s)
             answer = observation_answer(s, question, t.value) if question else None
             if answer is not None:
                 if t.input_source == "voice":
                     s.pending_observation = {"key": question, "value": answer}
                     return {"session": s, "route": "report"}
-                setattr(s, question, answer)
-                if question not in s.reported_fields:
-                    s.reported_fields.append(question)
-                # Le bilan peut progresser, mais une fiche exige une nouvelle sélection explicite.
+                record_observation(s, question, answer)
+                return {"session": s, "route": after_observation(s)}
+            if question and s.triage and t.input_source == "text":
+                # Une autre observation explicitement formulée reste utile, sans
+                # transformer la réponse à la mauvaise question en oui/non.
+                other = next(((field, explicit_observation(field,t.value)) for field in
+                              ("consciousness","breathing_normal") if field != question and
+                              explicit_observation(field,t.value) is not None), None)
+                if other and other[0] not in s.reported_fields:
+                    record_observation(s, *other)
+                    return {"session":s,"route":after_observation(s)}
+            if urgent_intent(t.value) and not question:
+                # Ne pas attendre Qwen pour une détresse non spécifiée. Si une
+                # intention précise existe, le classifieur local reste prioritaire.
+                from app.services.classifier import local_classification
+                if local_classification(t.value) is None:
+                    if not (s.triage and not observation_question(s)):
+                        begin_triage(s, t.value, "distress")
+                    return {"session": s, "route": "report"}
+            if text_key(t.value) in {
+                "bonjour", "salut", "salam", "سلام", "مرحبا", "bonjour medai", "merci", "شكرا", "شكرا بزاف", "qui es tu", "c est quoi medai", "comment utiliser medai", "comment ca marche",
+                "bilan", "resume", "donne moi le bilan", "quel est le bilan",
+                "que dois je faire", "que faire", "que puis je faire", "et maintenant", "j ai besoin d aide", "aide", "ساعدني", "شنو ندير", "ملخص الحالة",
+            }:
+                if not s.scenario_confirmed and not s.triage and not question and (s.mode != "welcome" or text_key(t.value) in {"que dois je faire","que faire","que puis je faire","aide","ساعدني","شنو ندير"}):
+                    begin_triage(s, t.value, "unknown")
                 return {"session": s, "route": "report"}
-            if not question:
+            if question and urgent_intent(t.value):
+                # Répétition paniquée : une relance concrète ; pas de boucle LLM.
+                return retry_triage(s, question)
+            if not question and not s.triage:
                 reset_guidance(s)
                 s.scenario_confirmed = False
             return {"session": s, "route": "classify"}
@@ -177,24 +243,36 @@ def build_graph(classifier, registry):
             reset_guidance(s)
             s.scenario = t.value if t.value in SCENARIOS else None
             s.scenario_confirmed = s.scenario is not None
+            s.triage = False
             s.classification = "button"
             return {"session": s, "route": "resolve"}
         return {"session": s, "route": "resolve"}
 
+    def retry_triage(s, question):
+        s.triage_retries += 1
+        if s.triage_retries >= 2:
+            if question not in s.unanswered_fields:
+                s.unanswered_fields.append(question)
+            s.triage_retries = 0
+            return {"session": s, "route": "report", "response_prefix": TRIAGE_SKIP[s.language]}
+        return {"session": s, "route": "report", "response_prefix": (TRIAGE_RETRY if s.triage else UNCLEAR_ANSWER)[s.language]}
+
     def classify(state):
         s = state["session"]
-        # Les doubles de test et l'ancien protocole d'évaluation restent compatibles.
         understand = getattr(classifier, "classify_interactive", classifier.classify)
         scenario, method = understand(state["turn"].value)
-        # Pendant le bilan sans protocole actif, une réponse incomprise ne doit
-        # pas effacer le dialogue. Un nouveau scénario reste à confirmer.
-        if observation_question(s) and (scenario not in SCENARIOS or scenario == s.scenario):
-            return {"session": s, "protocol": None, "response_prefix": UNCLEAR_ANSWER[s.language]}
+        question = observation_question(s)
+        if question and (scenario not in SCENARIOS or scenario == s.scenario):
+            return {**retry_triage(s, question), "protocol": None}
+        if scenario not in SCENARIOS:
+            if not s.triage:
+                begin_triage(s, state["turn"].value, method)
+            return {"session": s, "protocol": None}
         reset_guidance(s)
+        s.triage = False
         s.scenario_confirmed = False
-        s.scenario = scenario if scenario in SCENARIOS else None
-        if s.scenario and not s.circumstances:
-            # Description du témoin, jamais une déduction sur le mécanisme.
+        s.scenario = scenario
+        if not s.circumstances:
             s.circumstances = redact(state["turn"].value)[:250]
         s.classification = method
         s.mode = "clarify"
@@ -212,22 +290,68 @@ def build_graph(classifier, registry):
             reset_guidance(s)
             s.mode = "blocked"
             return {"session": s, "protocol": None}
-        if s.protocol_digest and (s.protocol_id != protocol.fiche_id or s.protocol_version != protocol.version or s.protocol_digest != digest(protocol)):
+        fingerprint = digest(protocol)
+        if s.protocol_digest and (s.protocol_id != protocol.fiche_id or s.protocol_version != protocol.version or s.protocol_digest != fingerprint):
             reset_guidance(s)
             s.scenario_confirmed = False
             s.mode = "blocked"
             return {"session": s, "protocol": None}
-        # Only an explicit scenario button can start a new protocol.
+        pending = s.pending_guidance
+        if pending and pending.get("digest") != fingerprint:
+            reset_guidance(s)
+            s.mode = "blocked"
+            return {"session":s,"protocol":None}
         if not s.protocol_digest:
-            if t.kind != "scenario":
+            activate = t.kind == "scenario"
+            if pending and pending.get("kind") == "start" and t.kind == "text":
+                activate = explicit_confirmation(t.value) == "oui"
+                s.pending_guidance = None
+            elif t.kind == "text" and wants_guidance(t.value):
+                if t.input_source == "voice":
+                    s.pending_guidance = {"kind":"start","digest":fingerprint}
+                else:
+                    activate = True
+            if not activate:
                 s.mode = "blocked"
-                return {"session": s, "protocol": None}
+                return {"session": s, "protocol": protocol}
+            s.pending_guidance = None
             s.protocol_id, s.protocol_version = protocol.fiche_id, protocol.version
-            s.protocol_digest, s.step_id = digest(protocol), protocol.initial_step
+            s.protocol_digest, s.step_id = fingerprint, protocol.initial_step
             s.mode = "guidance"
-        if s.mode == "guidance" and t.kind == "answer":
+            return {"session": s, "protocol": protocol}
+        if s.mode == "guidance":
             step = protocol.step(s.step_id)
-            choice = next((c for c in step.choices if c.id == t.value), None)
+            choice = None
+            if pending and pending.get("kind") == "choice":
+                if pending.get("step_id") != s.step_id:
+                    reset_guidance(s)
+                    s.mode = "blocked"
+                    return {"session":s,"protocol":None}
+                if t.kind == "text" and explicit_confirmation(t.value):
+                    if explicit_confirmation(t.value) == "oui":
+                        choice = next((c for c in step.choices if c.id == pending["choice_id"]), None)
+                    s.pending_guidance = None
+                    if not choice:
+                        return {"session":s,"protocol":protocol}
+                elif t.kind in ("call_confirm","repeat"):
+                    return {"session":s,"protocol":protocol}
+                else:
+                    reset_guidance(s)
+                    s.scenario_confirmed = False
+                    s.mode = "blocked"
+                    return {"session":s,"protocol":None}
+            elif t.kind == "answer":
+                choice = next((c for c in step.choices if c.id == t.value), None)
+            elif t.kind == "text" and text_key(t.value) not in ("repete", "repeat", "اعد", "عاود"):
+                matches = [c for c in step.choices if text_key(c.labels[s.language]) == text_key(t.value)]
+                if len(matches) == 1:
+                    choice = matches[0]
+                    if t.input_source == "voice":
+                        s.pending_guidance = {"kind":"choice","digest":fingerprint,"choice_id":choice.id,"step_id":s.step_id}
+                        return {"session":s,"protocol":protocol}
+                else:
+                    begin_triage(s, t.value, "new_observation")
+                    return {"session":s,"protocol":None}
             if choice is not None and len(s.confirmed_steps) < 100:
                 s.confirmed_steps.append({"fiche_id": protocol.fiche_id, "version": protocol.version, "step_id": step.id, "at": now()})
                 s.step_id = choice.next_step

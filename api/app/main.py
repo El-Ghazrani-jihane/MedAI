@@ -18,7 +18,7 @@ from app.routes.accounts import router as accounts_router
 from app.services.accounts import AccountStore
 
 def create_app(*, store=None, classifier=None, registry=None, asr=None, db=None, accounts=None):
-    app = FastAPI(title=settings.APP_NAME, version="3.0.0",
+    app = FastAPI(title=settings.APP_NAME, version="3.1.0",
                   docs_url="/docs" if settings.APP_ENV == "development" else None,
                   redoc_url=None)
     # Aucun service réseau n'est contacté à l'import. Connexion effectuée à la demande.

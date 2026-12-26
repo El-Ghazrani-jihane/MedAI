@@ -11,7 +11,12 @@ const authCopy = {
   ar:{loginTitle:'تسجيل الدخول',registerTitle:'إنشاء حساب',optional:'يتيح الحساب استرجاع محادثاتك. يمكنك المتابعة دون حساب.',connected:'الحساب متصل',confirmPassword:'تأكيد كلمة المرور',mismatch:'كلمتا المرور غير متطابقتين.',invalidForm:'تحقق من البريد وكلمة المرور (12 حرفًا على الأقل).',invalid:'البريد الإلكتروني أو كلمة المرور غير صحيحة.',exists:'قد يكون الحساب موجودًا بالفعل. حاول تسجيل الدخول.',limited:'محاولات كثيرة. حاول لاحقًا.',unavailable:'خدمة الحساب غير متاحة. يمكنك المتابعة دون حساب.',update:'إصدار الواجهة مختلف عن الخادم. حدّث MedAI.'},
   darija:{loginTitle:'دخول',registerTitle:'فتح حساب',optional:'الحساب كيخليك ترجع للمحادثات ديالك. تقدر تكمل بلا حساب.',connected:'الحساب داخل',confirmPassword:'أكد كلمة السر',mismatch:'كلمات السر ما متطابقاش.',invalidForm:'راجع الإيميل وكلمة السر (12 حرف على الأقل).',invalid:'الإيميل ولا كلمة السر ماشي صحيحة.',exists:'يمكن الحساب موجود. جرب تدخل.',limited:'محاولات كثيرة. تسنى شوية.',unavailable:'خدمة الحساب ما خداماش. تقدر تكمل بلا حساب.',update:'خاصك تحدث MedAI حيت الإصدار مختلف.'},
 }
-export function accountLabels(lang){return {...copy[lang],...authCopy[lang]}}
+const archiveCopy={
+  fr:{autoHistory:'Historique automatique actif · paramètres de confidentialité dans le menu',historyOff:'Historique désactivé',historyNotice:'Les nouvelles conversations avec un compte sont enregistrées automatiquement. Vous pouvez désactiver cette option dans le menu Confidentialité ou utiliser le mode invité.'},
+  ar:{autoHistory:'الحفظ التلقائي نشط — إعدادات الخصوصية في القائمة',historyOff:'الحفظ غير نشط',historyNotice:'تُحفظ المحادثات الجديدة مع الحساب تلقائيًا. يمكنك تعطيل الحفظ في إعدادات الخصوصية أو استخدام وضع الضيف.'},
+  darija:{autoHistory:'التسجيل التلقائي خدام — الخصوصية فالقائمة',historyOff:'التسجيل محبوس',historyNotice:'المحادثات الجديدة مع الحساب كتسجل تلقائيا. تقدر تحبس التسجيل من الخصوصية ولا تكمل بلا حساب.'},
+}
+export function accountLabels(lang){return {...copy[lang],...authCopy[lang],...archiveCopy[lang]}}
 // Cookie HttpOnly prioritaire sur un nouveau navigateur ; jeton de session
 // explicite pour les navigateurs intégrés qui refusent les cookies.
 // Aucune sauvegarde de mot de passe ni de message dans le navigateur.
@@ -38,7 +43,7 @@ export async function accountRequest(path, method='GET', body){
   return data
 }
 
-export default function Accounts({lang,account,onAccount,active,onClose,initialMode='login'}){
+export default function Accounts({lang,account,onAccount,active,onClose,initialMode='login',initialArchive=null,onLogout,onHistoryChanged}){
   const t=accountLabels(lang)
   const [mode,setMode]=useState(initialMode==='register'?'register':'login'), [email,setEmail]=useState(''), [password,setPassword]=useState('')
   const [confirmPassword,setConfirmPassword]=useState('')
@@ -48,20 +53,20 @@ export default function Accounts({lang,account,onAccount,active,onClose,initialM
   useEffect(()=>{
     let current=true
     setDetail(null);setItems([]);setError('')
-    if(account){setBusy(true);accountRequest('/history').then(data=>{if(current)setItems(data)}).catch(e=>{if(current)setError(errorText(e))}).finally(()=>{if(current)setBusy(false)})}
+    if(account){setBusy(true);accountRequest('/history').then(async data=>{if(current)setItems(data);if(initialArchive){const archive=await accountRequest('/history/'+initialArchive);if(current)setDetail(archive)}}).catch(e=>{if(current)setError(errorText(e))}).finally(()=>{if(current)setBusy(false)})}
     return ()=>{current=false}
   },[account])
   function errorText(e){return ({401:t.invalid,403:t.unavailable,404:t.update,409:t.exists,422:t.invalidForm,429:t.limited,503:t.unavailable})[e?.status]||t.unavailable}
   async function run(fn){if(busy)return;setBusy(true);setError('');try{await fn()}catch(e){setError(errorText(e))}finally{setBusy(false)}}
   async function submit(e){e.preventDefault();if(mode==='register'&&password!==confirmPassword){setError(t.mismatch);return}await run(async()=>{const user=await accountRequest('/accounts/'+mode,'POST',{email,password});setEmail('');setPassword('');setConfirmPassword('');onAccount(user)})}
-  async function remove(id){if(!window.confirm(t.confirm))return;await run(async()=>{await accountRequest('/history/'+id,'DELETE');setItems(list=>list.filter(item=>item.id!==id));setDetail(null)})}
+  async function remove(id){if(!window.confirm(t.confirm))return;await run(async()=>{await accountRequest('/history/'+id,'DELETE');setItems(list=>list.filter(item=>item.id!==id));setDetail(null);onHistoryChanged?.()})}
   return <section className="panel account-panel" ref={panel} aria-label={t.account}>
     <div className="panel-top"><h2>{account?t.history:mode==='register'?t.registerTitle:t.loginTitle}</h2><button type="button" className="secondary" onClick={onClose}>{t.close}</button></div>
     {error&&<p className="error" role="alert">{error}</p>}
-    {account?<><div className="account-row"><span>{account.email}</span><button className="secondary" disabled={active||busy} onClick={()=>run(async()=>{await accountRequest('/accounts/logout','POST');onAccount(null);setDetail(null)})}>{t.logout}</button></div>
+    {account?<><div className="account-row"><span>{account.email}</span><button className="secondary" disabled={busy} onClick={onLogout}>{t.logout}</button></div>
     {active&&<small className="muted">{t.active}</small>}
     {detail?<div className="archive-view"><button className="secondary" onClick={()=>setDetail(null)}>{t.back}</button><h3>{detail.title}</h3><p className="archive-notice">{t.archive}</p><div className="archive-messages">{detail.messages.map(m=><article key={m.sequence} className={'archive-message '+m.role}><strong>{m.role==='user'?t.you:t.assistant}</strong><p>{m.content}</p></article>)}</div><button className="danger-link" disabled={busy} onClick={()=>remove(detail.id)}>{t.delete}</button></div>:<div className="archive-list">{busy?<p>{t.loading}</p>:items.length===0?<p className="muted">{t.empty}</p>:items.map(item=><div className="archive-item" key={item.id}><button className="archive-open" disabled={busy} onClick={()=>run(async()=>setDetail(await accountRequest('/history/'+item.id)))}><strong>{item.title}</strong><small>{new Date(item.updated_at).toLocaleString(lang==='fr'?'fr-FR':'ar-MA')}</small></button><button className="danger-link" disabled={busy} onClick={()=>remove(item.id)}>{t.delete}</button></div>)}</div>}</>:
-    <><p className="account-description">{t.optional}</p><div className="account-tabs"><button className={mode==='login'?'primary':'secondary'} onClick={()=>{setMode('login');setConfirmPassword('');setError('')}}>{t.login}</button><button className={mode==='register'?'primary':'secondary'} onClick={()=>{setMode('register');setConfirmPassword('');setError('')}}>{t.register}</button></div>
+    <><p className="account-description">{t.optional}</p><p className="privacy-notice">{t.historyNotice}</p><div className="account-tabs"><button className={mode==='login'?'primary':'secondary'} onClick={()=>{setMode('login');setConfirmPassword('');setError('')}}>{t.login}</button><button className={mode==='register'?'primary':'secondary'} onClick={()=>{setMode('register');setConfirmPassword('');setError('')}}>{t.register}</button></div>
     {active?<p className="muted">{t.active}</p>:<form className="account-form" onSubmit={submit}><label>{t.email}<input type="email" autoComplete="email" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label><label>{t.password}<input type="password" autoComplete={mode==='login'?'current-password':'new-password'} minLength={12} maxLength={128} required value={password} onChange={e=>setPassword(e.target.value)}/></label>{mode==='register'&&<label>{t.confirmPassword}<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/></label>}<button className="primary" disabled={busy}>{busy?t.loading:mode==='login'?t.login:t.register}</button><button type="button" className="secondary" onClick={onClose}>{t.guest}</button></form>}</>}
   </section>
 }

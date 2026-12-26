@@ -168,3 +168,10 @@ lancer `powershell -ExecutionPolicy Bypass -File .\scripts\update-medai-chat.ps1
 Conserver les volumes, les modèles téléchargés et les PDF. Le prototype
 reste non certifié ; la collection documentaire n'autorise pas le guidage
 médical sans fiches signées.
+
+### MedAI v3.1 — correction du dialogue et de l'expérience
+
+Voir [GUIDAGE_A_VALIDER.md](GUIDAGE_A_VALIDER.md). La voie de détresse
+fonctionne sans modèle ; la sidebar permet aussi la déconnexion pendant
+une session sans interrompre le recueil. L'historique est automatique
+pour les comptes par défaut, avec réglage global de confidentialité.

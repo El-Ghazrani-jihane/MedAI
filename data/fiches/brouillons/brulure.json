@@ -19,5 +19,58 @@
     "adaptation au contexte marocain",
     "versions FR/AR/darija validées",
     "validation signée et tests de sécurité"
-  ]
+  ],
+  "review_candidate": {
+    "not_executable": true,
+    "source": "IFRC International First Aid, Resuscitation and Education Guidelines 2025.pdf",
+    "physical_pdf_pages": [
+      288,
+      289,
+      290,
+      291,
+      292,
+      293,
+      294,
+      295,
+      296,
+      297,
+      298
+    ],
+    "linkage": "IFRC_official_online_pages_need_local_chunk_ids",
+    "blocks": [
+      {
+        "id": "eligibility",
+        "subject_to_review": "Brûlure thermique et gravité",
+        "source_physical_pages": [
+          288,
+          290
+        ],
+        "required_clinical_decision": "Séparer thermique, électrique, chimique, étendue et localisation à risque."
+      },
+      {
+        "id": "cooling",
+        "subject_to_review": "Refroidissement et protection",
+        "source_physical_pages": [
+          289,
+          290
+        ],
+        "required_clinical_decision": "Valider durée, température, hypothermie, vêtements adhérents et exclusion des produits inappropriés."
+      },
+      {
+        "id": "handover",
+        "subject_to_review": "Appel, surveillance et orientation",
+        "source_physical_pages": [
+          290,
+          291
+        ],
+        "required_clinical_decision": "Valider signes de gravité, âge, atteinte respiratoire et modalités de transfert."
+      }
+    ],
+    "required_before_signing": [
+      "texte final FR/AR/darija et validation des traductions",
+      "conditions d’entrée et d’exclusion pour chaque groupe",
+      "transitions et contrôles de changement des observations",
+      "tests cliniques, audio validé, droits et adaptation au Maroc"
+    ]
+  }
 }

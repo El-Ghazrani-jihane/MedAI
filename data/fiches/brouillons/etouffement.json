@@ -19,5 +19,70 @@
     "adaptation au contexte marocain",
     "versions FR/AR/darija validées",
     "validation signée et tests de sécurité"
-  ]
+  ],
+  "review_candidate": {
+    "not_executable": true,
+    "source": "GL2025_layperson_book_iPDF (v1.1-E).pdf",
+    "physical_pdf_pages": [
+      58,
+      59
+    ],
+    "linkage": "local_erc_candidates_exact_ids_need_recheck",
+    "blocks": [
+      {
+        "id": "eligibility",
+        "subject_to_review": "Obstruction partielle / complète et groupe de victime",
+        "source_physical_pages": [
+          58,
+          59
+        ],
+        "required_clinical_decision": "Valider différence toux efficace et obstruction grave ; grossesse, nourrisson et enfant nécessitent des variantes.",
+        "candidate_source_refs": [
+          {
+            "page": 58,
+            "chunk_id": "2bb3a58d-1f8c-5125-9bcd-68d4e42b94d0",
+            "source_sha256": "b5a39510ef33ecacd94591bc01c179ed4aaf5fcb3f0a3a9edaf5968aca2e5afb"
+          }
+        ]
+      },
+      {
+        "id": "sequence",
+        "subject_to_review": "Arbre des gestes de désobstruction et contrôle après chaque étape",
+        "source_physical_pages": [
+          58,
+          59
+        ],
+        "required_clinical_decision": "Valider la séquence illustrée et les conditions précises ; aucun balayage aveugle.",
+        "candidate_source_refs": [
+          {
+            "page": 58,
+            "chunk_id": "2bb3a58d-1f8c-5125-9bcd-68d4e42b94d0",
+            "source_sha256": "b5a39510ef33ecacd94591bc01c179ed4aaf5fcb3f0a3a9edaf5968aca2e5afb"
+          }
+        ]
+      },
+      {
+        "id": "change",
+        "subject_to_review": "Perte de réponse et nouveau contrôle de respiration",
+        "source_physical_pages": [
+          58,
+          59
+        ],
+        "required_clinical_decision": "Valider arrêt de ce scénario et transfert vers fiche RCP applicable.",
+        "candidate_source_refs": [
+          {
+            "page": 58,
+            "chunk_id": "2bb3a58d-1f8c-5125-9bcd-68d4e42b94d0",
+            "source_sha256": "b5a39510ef33ecacd94591bc01c179ed4aaf5fcb3f0a3a9edaf5968aca2e5afb"
+          }
+        ]
+      }
+    ],
+    "required_before_signing": [
+      "texte final FR/AR/darija et validation des traductions",
+      "conditions d’entrée et d’exclusion pour chaque groupe",
+      "transitions et contrôles de changement des observations",
+      "tests cliniques, audio validé, droits et adaptation au Maroc"
+    ]
+  }
 }

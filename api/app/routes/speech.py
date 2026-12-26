@@ -35,7 +35,7 @@ def approved_audio(session_id: str, request: Request, token: str = Depends(acces
     from fastapi.responses import Response
     s = session(request, session_id, token)
     try:
-        p = request.app.state.registry.find(s.scenario, s.victim, s.language) if s.scenario_confirmed and s.mode == "guidance" else None
+        p = request.app.state.registry.find(s.scenario, s.victim, s.language) if s.scenario_confirmed and s.mode == "guidance" and not s.pending_guidance else None
         if not p or not p.applicable(s) or digest(p) != s.protocol_digest or not s.step_id:
             raise ValueError()
         ref = p.step(s.step_id).audio[s.language]
@@ -55,7 +55,7 @@ def approved_audio(session_id: str, request: Request, token: str = Depends(acces
 def reply_audio(session_id: str, request: Request, revision: int, token: str = Depends(access)):
     """Voix locale des questions fixes ; aucun texte libre fourni par le client."""
     from app.agent.graph import public_view
-    from app.routes.sessions import check_revision
+    from app.routes.sessions import check_revision, verified_view
     from app.services.tts import synthesize
     from fastapi.responses import Response
     s = session(request, session_id, token)
@@ -64,7 +64,7 @@ def reply_audio(session_id: str, request: Request, revision: int, token: str = D
     if s.mode == "guidance":
         raise HTTPException(409, "Utiliser uniquement l’audio approuvé")
     try:
-        content = synthesize(public_view(s)["message"], s.language)
+        content = synthesize(verified_view(request, s)["message"], s.language)
         return Response(content, media_type="audio/wav", headers={"Cache-Control":"no-store"})
     except Exception:
         raise HTTPException(503, "Voix locale indisponible")

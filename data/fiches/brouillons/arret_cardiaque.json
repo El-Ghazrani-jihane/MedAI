@@ -19,5 +19,164 @@
     "adaptation au contexte marocain",
     "versions FR/AR/darija validées",
     "validation signée et tests de sécurité"
-  ]
+  ],
+  "review_candidate": {
+    "not_executable": true,
+    "source": "GL2025_layperson_book_iPDF (v1.1-E).pdf",
+    "physical_pdf_pages": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28
+    ],
+    "linkage": "local_erc_candidates_exact_ids_need_recheck",
+    "blocks": [
+      {
+        "id": "eligibility",
+        "subject_to_review": "Reconnaissance de l’arrêt cardiaque adulte",
+        "source_physical_pages": [
+          22,
+          23
+        ],
+        "required_clinical_decision": "Vérifier les critères de conscience et respiration, y compris respiration agonique et cas ambigus.",
+        "candidate_source_refs": [
+          {
+            "page": 22,
+            "chunk_id": "c4f4e530-44a5-5da2-8670-011f431b3629",
+            "source_sha256": "b5a39510ef33ecacd94591bc01c179ed4aaf5fcb3f0a3a9edaf5968aca2e5afb"
+          },
+          {
+            "page": 23,
+            "chunk_id": "a4b0495f-224f-5a72-b275-9355b37c8f77",
+            "source_sha256": "b5a39510ef33ecacd94591bc01c179ed4aaf5fcb3f0a3a9edaf5968aca2e5afb"
+          }
+        ]
+      },
+      {
+        "id": "call",
+        "subject_to_review": "Appel des secours et haut-parleur",
+        "source_physical_pages": [
+          23,
+          24
+        ],
+        "required_clinical_decision": "Vérifier les numéros et l’acheminement local ; ne jamais retarder l’appel.",
+        "candidate_source_refs": [
+          {
+            "page": 23,
+            "chunk_id": "6e98cb4d-657f-51f4-b0c0-48deae1eb579",
+            "source_sha256": "b5a39510ef33ecacd94591bc01c179ed4aaf5fcb3f0a3a9edaf5968aca2e5afb"
+          },
+          {
+            "page": 24,
+            "chunk_id": "4f9af2dc-085f-521d-959f-014ee3d1c7f5",
+            "source_sha256": "b5a39510ef33ecacd94591bc01c179ed4aaf5fcb3f0a3a9edaf5968aca2e5afb"
+          }
+        ],
+        "wording_proposals_fr": [
+          "Appelez les secours immédiatement et activez le haut-parleur."
+        ]
+      },
+      {
+        "id": "compressions",
+        "subject_to_review": "Compressions thoraciques : position, rythme, profondeur, relâchement",
+        "source_physical_pages": [
+          24,
+          25
+        ],
+        "required_clinical_decision": "Valider une consigne courte par nœud, la démonstration, les cas particuliers et les interruptions.",
+        "candidate_source_refs": [
+          {
+            "page": 24,
+            "chunk_id": "4f9af2dc-085f-521d-959f-014ee3d1c7f5",
+            "source_sha256": "b5a39510ef33ecacd94591bc01c179ed4aaf5fcb3f0a3a9edaf5968aca2e5afb"
+          },
+          {
+            "page": 25,
+            "chunk_id": "87057fb0-e46e-5862-9db9-2f10dbc02b88",
+            "source_sha256": "b5a39510ef33ecacd94591bc01c179ed4aaf5fcb3f0a3a9edaf5968aca2e5afb"
+          }
+        ],
+        "wording_proposals_fr": [
+          "Placez vos mains au centre de la poitrine.",
+          "Comprimez à un rythme de 100 à 120 par minute.",
+          "Enfoncez la poitrine de 5 à 6 centimètres."
+        ]
+      },
+      {
+        "id": "ventilation",
+        "subject_to_review": "Ventilations et variante compressions seules",
+        "source_physical_pages": [
+          25
+        ],
+        "required_clinical_decision": "Valider l’orientation selon capacité du témoin et causes particulières ; ne pas imposer un choix non sûr.",
+        "candidate_source_refs": [
+          {
+            "page": 25,
+            "chunk_id": "079ae3fb-46e3-5039-981c-a14206274234",
+            "source_sha256": "b5a39510ef33ecacd94591bc01c179ed4aaf5fcb3f0a3a9edaf5968aca2e5afb"
+          }
+        ]
+      },
+      {
+        "id": "aed",
+        "subject_to_review": "Défibrillateur et consignes de l’appareil",
+        "source_physical_pages": [
+          26,
+          27
+        ],
+        "required_clinical_decision": "Valider la présence d’un second témoin, les transitions et sécurité au moment du choc.",
+        "candidate_source_refs": [
+          {
+            "page": 26,
+            "chunk_id": "926cfefb-9a1b-53d4-857b-f25d428f5c2b",
+            "source_sha256": "b5a39510ef33ecacd94591bc01c179ed4aaf5fcb3f0a3a9edaf5968aca2e5afb"
+          },
+          {
+            "page": 27,
+            "chunk_id": "41d8795e-a818-5456-b5ae-6466d9e1577c",
+            "source_sha256": "b5a39510ef33ecacd94591bc01c179ed4aaf5fcb3f0a3a9edaf5968aca2e5afb"
+          }
+        ],
+        "wording_proposals_fr": [
+          "Si un défibrillateur est disponible, suivez les consignes de l’appareil."
+        ]
+      },
+      {
+        "id": "handover",
+        "subject_to_review": "Relais aux secours, modification des observations",
+        "source_physical_pages": [
+          28
+        ],
+        "required_clinical_decision": "Contrôler les critères d’arrêt, de changement de scénario et de transmission ; aucune fin inventée.",
+        "candidate_source_refs": [
+          {
+            "page": 28,
+            "chunk_id": "e4a19b9b-7139-55ea-82c6-bf9cc32fe337",
+            "source_sha256": "b5a39510ef33ecacd94591bc01c179ed4aaf5fcb3f0a3a9edaf5968aca2e5afb"
+          }
+        ]
+      }
+    ],
+    "required_before_signing": [
+      "texte final FR/AR/darija et validation des traductions",
+      "conditions d’entrée et d’exclusion pour chaque groupe",
+      "transitions et contrôles de changement des observations",
+      "tests cliniques, audio validé, droits et adaptation au Maroc"
+    ],
+    "pilot_wording_note": "Propositions de formulation pour la relecture du professionnel uniquement, extraites sous forme de paraphrases de l'ERC. Ne constituent pas une séquence intégrale, ne doivent pas être suivies en urgence et ne doivent pas être copiées dans une fiche validée sans contrôle des critères, variantes, transitions et langues.",
+    "entry_conditions_to_validate": {
+      "scenario": "arret_cardiaque",
+      "victim_group": "adulte",
+      "consciousness": [
+        "non"
+      ],
+      "breathing_normal": [
+        "non"
+      ],
+      "additional_checks": "sécurité de la scène, rôle du régulateur, signes et causes particulières à vérifier par le professionnel"
+    }
+  }
 }

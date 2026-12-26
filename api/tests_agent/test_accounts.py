@@ -137,6 +137,22 @@ class AccountTests(unittest.TestCase):
         self.client.cookies.clear()
         self.assertEqual(len(self.client.get("/v1/history",headers={**ACTION,"Authorization":"Bearer "+login.json()["account_token"]}).json()),1)
 
+    def test_logout_revokes_archive_but_keeps_emergency_session(self):
+        registered=self.register(self.client,"active@example.test").json()
+        auth={**ACTION,"Authorization":"Bearer "+registered["account_token"]}
+        state,path,h=self.begin(self.client,True)
+        self.assertTrue(state["history_saved"])
+        state=self.say(self.client,path,h,state,"Simulation")
+        self.assertTrue(state["history_saved"])
+        self.assertEqual(self.client.post("/v1/accounts/logout",headers=auth).status_code,204)
+        self.assertEqual(self.client.get("/v1/accounts/me",headers=auth).status_code,401)
+        state=self.say(self.client,path,h,state,"oui")
+        self.assertFalse(state["history_saved"])
+        new=self.client.post("/v1/accounts/login",headers=ACTION,json={"email":"active@example.test","password":PASSWORD}).json()
+        archive=self.client.get("/v1/history/"+state["session_id"],headers={"Authorization":"Bearer "+new["account_token"]}).json()
+        self.assertEqual(len(archive["messages"]),3)
+        self.assertEqual(self.client.get(path,headers=h).status_code,200)
+
     def test_archive_deletion_does_not_reappear(self):
         self.register(self.client,"user@example.test")
         state,path,h=self.begin(self.client,True)

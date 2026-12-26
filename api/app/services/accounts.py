@@ -134,6 +134,15 @@ class AccountStore:
         self.ensure()
         placeholder = {"fr":"[Étape clinique non archivée]", "ar":"[خطوة طبية غير محفوظة]", "darija":"[مرحلة طبية ما تسجلاتش]"}[state.language]
         with self.engine.begin() as conn:
+            # Le jeton du compte qui a ouvert la session doit rester valide.
+            # Une déconnexion arrête l'archivage même si la session secours continue.
+            if state.history_token_digest:
+                active = conn.execute(select(tokens.c.digest).where(
+                    tokens.c.digest == state.history_token_digest,
+                    tokens.c.owner_id == state.history_owner,
+                    tokens.c.expires_at > utcnow())).scalar_one_or_none()
+                if not active:
+                    return False
             changed = conn.execute(update(conversations).where(conversations.c.id == state.id,
                 conversations.c.owner_id == state.history_owner).values(updated_at=utcnow(), scenario=state.scenario))
             if not changed.rowcount:

@@ -19,5 +19,56 @@
     "adaptation au contexte marocain",
     "versions FR/AR/darija validées",
     "validation signée et tests de sécurité"
-  ]
+  ],
+  "review_candidate": {
+    "not_executable": true,
+    "source": "IFRC International First Aid, Resuscitation and Education Guidelines 2025.pdf",
+    "physical_pdf_pages": [
+      366,
+      367,
+      368,
+      369,
+      370,
+      371,
+      372,
+      373,
+      374,
+      375
+    ],
+    "linkage": "IFRC_official_online_pages_need_local_chunk_ids",
+    "blocks": [
+      {
+        "id": "recognize",
+        "subject_to_review": "Reconnaissance des signes d’AVC et recueil de l’heure",
+        "source_physical_pages": [
+          366,
+          368
+        ],
+        "required_clinical_decision": "Valider un outil de repérage des signes et l’heure de début rapportée ; aucun diagnostic automatique."
+      },
+      {
+        "id": "call",
+        "subject_to_review": "Appel prioritaire et transmission des signes",
+        "source_physical_pages": [
+          368
+        ],
+        "required_clinical_decision": "Valider la procédure locale sans retarder l’appel."
+      },
+      {
+        "id": "monitor",
+        "subject_to_review": "Confort, surveillance et relais",
+        "source_physical_pages": [
+          368,
+          369
+        ],
+        "required_clinical_decision": "Valider conduite à tenir, limites et transition si perte de réponse / respiration anormale."
+      }
+    ],
+    "required_before_signing": [
+      "texte final FR/AR/darija et validation des traductions",
+      "conditions d’entrée et d’exclusion pour chaque groupe",
+      "transitions et contrôles de changement des observations",
+      "tests cliniques, audio validé, droits et adaptation au Maroc"
+    ]
+  }
 }
