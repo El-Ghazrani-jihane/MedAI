@@ -17,7 +17,7 @@ Le système repose sur une architecture déterministe et sécurisée (Guardrails
 - **IA / NLP :** LLM, RAG, Whisper, Ollama.
 - **Vector Database :** Qdrant.
 - **Sécurité :** Guardrails, Pydantic, Presidio.
-- **Déploiement :** Docker, Docker Compose, Nginx.
+- **Déploiement :** Docker, Docker Compose, Caddy.
 
 ## Équipe du projet
 - Tasnim Chaoui
@@ -25,3 +25,7 @@ Le système repose sur une architecture déterministe et sécurisée (Guardrails
 
 ## Sprint 2 — Qdrant
 Voir [QDRANT_SPRINT2.md](QDRANT_SPRINT2.md) pour la procédure locale d’ingestion et de recherche hybride.
+
+## Agent LangGraph — prototype académique
+
+Voir [AGENT_MEDAI.md](AGENT_MEDAI.md) pour les commandes de démarrage, l'architecture, les tests, l'intégration Qdrant/Ollama, le mode dégradé et la procédure de revue par expert. **Le projet ne contient aucune fiche clinique approuvée et n'est pas destiné à un usage réel en situation d'urgence.**

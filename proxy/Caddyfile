@@ -1,0 +1,14 @@
+https://localhost {
+    tls internal
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        X-Frame-Options DENY
+        Permissions-Policy "geolocation=(self), microphone=(self)"
+        -Server
+    }
+    request_body {
+        max_size 5MB
+    }
+    reverse_proxy frontend:80
+}

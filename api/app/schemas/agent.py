@@ -1,0 +1,69 @@
+"""Contrats d'API stricts : les messages ne peuvent pas injecter de consignes."""
+from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+Language = Literal["fr", "ar", "darija"]
+Scenario = Literal["arret_cardiaque", "etouffement", "hemorragie", "brulure", "inconscience", "avc"]
+Victim = Literal["adulte", "enfant", "nourrisson", "inconnu"]
+Answer = Literal["oui", "non", "inconnu"]
+
+class StrictModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+class StartSession(StrictModel):
+    language: Language = "fr"
+
+class Turn(StrictModel):
+    kind: Literal["text", "scenario", "answer", "repeat", "call_confirm"]
+    value: str = Field(default="", max_length=1000)
+    revision: int = Field(ge=0)
+    @model_validator(mode="after")
+    def check(self):
+        if self.kind in ("text", "scenario", "answer") and not self.value:
+            raise ValueError("Une valeur est requise")
+        if self.kind in ("repeat", "call_confirm") and self.value:
+            raise ValueError("Ce bouton n'accepte aucune valeur")
+        return self
+
+class Position(StrictModel):
+    latitude: float | None = Field(default=None, ge=-90, le=90, allow_inf_nan=False)
+    longitude: float | None = Field(default=None, ge=-180, le=180, allow_inf_nan=False)
+    accuracy_m: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    landmark: str = Field(default="", max_length=250)
+    revision: int = Field(ge=0)
+    @model_validator(mode="after")
+    def check(self):
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("Les deux coordonnées sont nécessaires")
+        if self.latitude is None and (not self.landmark or self.accuracy_m is not None):
+            raise ValueError("Coordonnées ou repère requis")
+        return self
+
+class Observations(StrictModel):
+    victim: Victim = "inconnu"
+    consciousness: Answer = "inconnu"
+    breathing_normal: Answer = "inconnu"
+    circumstances: str = Field(default="", max_length=250)
+    revision: int = Field(ge=0)
+
+class SessionState(StrictModel):
+    id: str
+    created_at: str
+    language: Language
+    revision: int = 0
+    scenario: Scenario | None = None
+    classification: str = "none"
+    scenario_confirmed: bool = False
+    victim: Victim = "inconnu"
+    consciousness: Answer = "inconnu"
+    breathing_normal: Answer = "inconnu"
+    circumstances: str = ""
+    location: dict | None = None
+    call_confirmed: bool = False
+    called_at: str | None = None
+    protocol_id: str | None = None
+    protocol_version: str | None = None
+    protocol_digest: str | None = None
+    step_id: str | None = None
+    confirmed_steps: list[dict] = Field(default_factory=list, max_length=100)
+    mode: Literal["welcome", "clarify", "blocked", "guidance", "complete"] = "welcome"

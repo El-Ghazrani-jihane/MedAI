@@ -1,0 +1,48 @@
+{"text":"Mon père ne respire plus","expected":"arret_cardiaque","language":"fr"}
+{"text":"Je pense à un arrêt cardiaque","expected":"arret_cardiaque","language":"fr"}
+{"text":"Sa respiration a cessé","expected":"arret_cardiaque","language":"fr"}
+{"text":"لا يتنفس","expected":"arret_cardiaque","language":"ar"}
+{"text":"توقف القلب والتنفس","expected":"arret_cardiaque","language":"ar"}
+{"text":"ما كيتنفسش","expected":"arret_cardiaque","language":"darija"}
+{"text":"القلب وقف","expected":"arret_cardiaque","language":"darija"}
+{"text":"ma kaytnfsch","expected":"arret_cardiaque","language":"darija"}
+{"text":"Une personne s'étouffe","expected":"etouffement","language":"fr"}
+{"text":"Il a du mal à parler après avoir avalé","expected":"etouffement","language":"fr"}
+{"text":"Étouffement pendant le repas","expected":"etouffement","language":"fr"}
+{"text":"حالة اختناق","expected":"etouffement","language":"ar"}
+{"text":"اختنق أثناء الطعام","expected":"etouffement","language":"ar"}
+{"text":"شرق وهو كياكل","expected":"etouffement","language":"darija"}
+{"text":"شرق بالما","expected":"etouffement","language":"darija"}
+{"text":"Elle saigne beaucoup","expected":"hemorragie","language":"fr"}
+{"text":"Il y a une hémorragie","expected":"hemorragie","language":"fr"}
+{"text":"Du sang coule de sa blessure","expected":"hemorragie","language":"fr"}
+{"text":"نزيف شديد","expected":"hemorragie","language":"ar"}
+{"text":"الدم ينزف كثيرًا","expected":"hemorragie","language":"ar"}
+{"text":"الدم بزاف من يدو","expected":"hemorragie","language":"darija"}
+{"text":"كيخرج الدم","expected":"hemorragie","language":"darija"}
+{"text":"Brûlure à la main","expected":"brulure","language":"fr"}
+{"text":"Elle s'est brûlée","expected":"brulure","language":"fr"}
+{"text":"De l'eau bouillante sur le bras","expected":"brulure","language":"fr"}
+{"text":"أصيب بحروق","expected":"brulure","language":"ar"}
+{"text":"حرق في اليد","expected":"brulure","language":"ar"}
+{"text":"تحرق بالماء سخون","expected":"brulure","language":"darija"}
+{"text":"تحرق يدو","expected":"brulure","language":"darija"}
+{"text":"Il est inconscient","expected":"inconscience","language":"fr"}
+{"text":"Elle ne répond pas","expected":"inconscience","language":"fr"}
+{"text":"Il a perdu connaissance","expected":"inconscience","language":"fr"}
+{"text":"فاقد الوعي","expected":"inconscience","language":"ar"}
+{"text":"لا يستجيب","expected":"inconscience","language":"ar"}
+{"text":"ما واعيش","expected":"inconscience","language":"darija"}
+{"text":"ما كيجاوبش","expected":"inconscience","language":"darija"}
+{"text":"Je soupçonne un AVC","expected":"avc","language":"fr"}
+{"text":"Son visage est affaissé","expected":"avc","language":"fr"}
+{"text":"Sa parole a soudainement changé","expected":"avc","language":"fr"}
+{"text":"سكتة دماغية","expected":"avc","language":"ar"}
+{"text":"أظن جلطة","expected":"avc","language":"ar"}
+{"text":"جاتو جلطة","expected":"avc","language":"darija"}
+{"text":"وجهها معوج","expected":"avc","language":"darija"}
+{"text":"Aidez-moi vite","expected":null,"language":"fr"}
+{"text":"Je ne sais pas ce qui se passe","expected":null,"language":"fr"}
+{"text":"مساعدة من فضلك","expected":null,"language":"ar"}
+{"text":"عاونوني","expected":null,"language":"darija"}
+{"text":"Il saigne et il s'étouffe","expected":null,"language":"fr"}

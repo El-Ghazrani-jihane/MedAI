@@ -75,6 +75,11 @@ def run() -> None:
     sub.add_parser("init")
     sub.add_parser("status")
     sub.add_parser("download-model")
+    sub.add_parser("protocol-schema", help="Schéma JSON de signature et validation")
+    approved = sub.add_parser("publish-protocol", help="Indexe les métadonnées d'une fiche signée, déjà approuvée")
+    approved.add_argument("file", type=Path)
+    approved.add_argument("--directory", type=Path, default=Path("/data/fiches/approuvees"))
+    approved.add_argument("--trusted-keys", type=Path, default=Path("/data/config/trusted_reviewers.json"))
     verify = sub.add_parser("verify-ifrc", help="Vérifie le PDF IFRC local avant remplacement")
     verify.add_argument("--file", type=Path)
     sub.add_parser("audit", help="Bilan documentaire sans embeddings")
@@ -83,6 +88,9 @@ def run() -> None:
     if args.command == "extract":
         from app.knowledge.extraction import extract_all
         extract_all(args.docs, args.output, allow_partial=args.allow_partial, ocr=args.ocr)
+    elif args.command == "protocol-schema":
+        from app.guardrails.protocols import SignedProtocol
+        print(json.dumps(SignedProtocol.model_json_schema(), ensure_ascii=False, indent=2))
     elif args.command == "verify-ifrc":
         from app.knowledge.ifrc_source import IFRC_FILENAME, verify_ifrc
         print(json.dumps(verify_ifrc(args.file or args.docs / IFRC_FILENAME, full=True), indent=2))
@@ -98,6 +106,9 @@ def run() -> None:
             for collection in (q.KNOWLEDGE, q.PROTOCOLS):
                 q.ensure_collection(db, collection)
                 print(f"Collection prête : {collection}")
+        elif args.command == "publish-protocol":
+            from app.guardrails.protocols import publish
+            print("Fiche indexée :", publish(db, args.file, args.directory, args.trusted_keys))
         elif args.command == "status":
             for collection in (q.KNOWLEDGE, q.PROTOCOLS):
                 print(f"{collection}: " + (str(db.count(collection, exact=True).count) + " points"

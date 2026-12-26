@@ -10,34 +10,43 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 class Settings(BaseSettings):
 
     # PostgreSQL
-    POSTGRES_DB: str
-    POSTGRES_USER: str
-    POSTGRES_PASSWORD: str
-    POSTGRES_HOST: str
-    POSTGRES_PORT: int
+    POSTGRES_DB: str = "MedAI"
+    POSTGRES_USER: str = "medai"
+    POSTGRES_PASSWORD: str = ""
+    POSTGRES_HOST: str = "postgres"
+    POSTGRES_PORT: int = 5432
 
     # Qdrant
-    QDRANT_HOST: str
-    QDRANT_PORT: int
-    QDRANT_URL: str
-    QDRANT_COLLECTION: str
+    QDRANT_HOST: str = "qdrant"
+    QDRANT_PORT: int = 6333
+    QDRANT_URL: str = "http://qdrant:6333"
+    QDRANT_COLLECTION: str = "MedAI"
     QDRANT_KNOWLEDGE_COLLECTION: str = "medai_knowledge_v1"
     QDRANT_PROTOCOL_COLLECTION: str = "medai_protocols_v1"
 
     # Redis
-    REDIS_HOST: str
-    REDIS_PORT: int
-    REDIS_URL: str
+    REDIS_HOST: str = "redis"
+    REDIS_PORT: int = 6379
+    REDIS_URL: str = "redis://redis:6379/0"
 
     # Ollama
-    OLLAMA_BASE_URL: str
-    OLLAMA_MODEL: str
+    OLLAMA_BASE_URL: str = "http://ollama:11434"
+    OLLAMA_MODEL: str = "qwen2.5:14b"
 
     # Application
-    APP_NAME: str
-    APP_ENV: str
-    API_HOST: str
-    API_PORT: int
+    APP_NAME: str = "MedAI"
+    APP_ENV: str = "development"
+    API_HOST: str = "0.0.0.0"
+    API_PORT: int = 8000
+
+    METRICS_ENABLED: bool = False
+    SESSION_TTL_SECONDS: int = 1800
+    OLLAMA_TIMEOUT_SECONDS: float = 4.0
+    APPROVED_PROTOCOL_DIR: str = "/data/fiches/approuvees"
+    TRUSTED_REVIEWERS_FILE: str = "/data/config/trusted_reviewers.json"
+    APPROVED_AUDIO_DIR: str = "/data/audio/approuves"
+    ASR_MODEL_PATH: str = "/models/whisper"
+    ASR_ENABLED: bool = False
 
     model_config = SettingsConfigDict(
     env_file=str(BASE_DIR / ".env"),

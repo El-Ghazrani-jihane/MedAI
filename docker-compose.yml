@@ -3,14 +3,30 @@ services:
 
   # Backend FastAPI
   api:
-    build: ./api
+    build:
+      context: ./api
+      args:
+        WITH_ASR: ${WITH_ASR:-0}
     container_name: medai_api
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     env_file:
       - .env
     environment:
       QDRANT_URL: http://qdrant:6333
+      POSTGRES_HOST: postgres
+      REDIS_URL: redis://redis:6379/0
+      OLLAMA_BASE_URL: http://ollama:11434
+      APPROVED_PROTOCOL_DIR: /data/fiches/approuvees
+      TRUSTED_REVIEWERS_FILE: /data/config/trusted_reviewers.json
+    volumes:
+      - ./data/fiches/approuvees:/data/fiches/approuvees:ro
+      - ./data/audio/approuves:/data/audio/approuves:ro
+      - ./data/config:/data/config:ro
+      - whisper_model:/models/whisper:ro
+    tmpfs:
+      - /tmp
+    restart: unless-stopped
     depends_on:
       - postgres
       - qdrant
@@ -23,11 +39,12 @@ services:
     build: ./frontend
     container_name: medai_frontend
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:80"
     depends_on:
       - api
     networks:
       - medai_network
+      - edge_network
 
   # PostgreSQL
   postgres:
@@ -38,7 +55,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
@@ -74,6 +91,7 @@ services:
       - ./docs:/docs:ro
       - ./data/knowledge:/data/knowledge
       - ./data/fiches:/data/fiches:ro
+      - ./data/config:/data/config:ro
       - bge_model:/models:ro
     depends_on:
       - qdrant
@@ -95,12 +113,67 @@ services:
       - model_download_network
     command: ["download-model"]
 
+  # Reverse proxy HTTPS local. CA interne à approuver sur le poste de test.
+  proxy:
+    image: caddy:2-alpine
+    ports:
+      - "127.0.0.1:8443:443"
+    volumes:
+      - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+    networks:
+      - medai_network
+      - edge_network
+    restart: unless-stopped
+
+  # Inférence locale, réseau privé. Téléchargement des modèles séparé.
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["llm"]
+    volumes:
+      - ollama_model:/root/.ollama
+    networks:
+      - medai_network
+    restart: unless-stopped
+
+  ollama-model:
+    image: ollama/ollama:latest
+    profiles: ["models"]
+    environment:
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:14b}
+      OLLAMA_HOST: 127.0.0.1:11434
+    volumes:
+      - ollama_model:/root/.ollama
+    networks:
+      - model_download_network
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - 'ollama serve & server=$$!; trap "kill $$server 2>/dev/null || true" EXIT; sleep 3; ollama pull "$$OLLAMA_MODEL"'
+
+  whisper-model:
+    image: medai-knowledge:local
+    profiles: ["models"]
+    build:
+      context: ./api
+      dockerfile: Dockerfile.knowledge
+    volumes:
+      - whisper_model:/models/whisper
+    networks:
+      - model_download_network
+    entrypoint: ["python", "-c"]
+    command: ["from huggingface_hub import snapshot_download; snapshot_download(repo_id='Systran/faster-whisper-small', local_dir='/models/whisper')"]
+
   # Redis
   redis:
     image: redis:7-alpine
     container_name: medai_redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    # Sessions éphémères ; pas de persistance des coordonnées ou du dialogue.
     volumes:
       - redis_data:/data
     networks:
@@ -111,9 +184,16 @@ volumes:
   qdrant_data:
   redis_data:
   bge_model:
+  ollama_model:
+  whisper_model:
+  caddy_data:
+  caddy_config:
 
 networks:
   medai_network:
+    driver: bridge
+    internal: true
+  edge_network:
     driver: bridge
 
 

@@ -14,8 +14,8 @@ if KNOWLEDGE == PROTOCOLS:
     raise RuntimeError("Les collections documentaires et validées doivent être distinctes")
 
 
-def client(url: str | None = None) -> QdrantClient:
-    return QdrantClient(url=url or os.getenv("QDRANT_URL", "http://qdrant:6333"), timeout=60)
+def client(url: str | None = None, timeout: int = 60) -> QdrantClient:
+    return QdrantClient(url=url or os.getenv("QDRANT_URL", "http://qdrant:6333"), timeout=timeout, check_compatibility=False, trust_env=False)
 
 
 def ensure_collection(db: QdrantClient, name: str) -> None:
@@ -30,7 +30,7 @@ def ensure_collection(db: QdrantClient, name: str) -> None:
     if not dense or dense.size != DENSE_SIZE or dense.distance != models.Distance.COSINE \
             or "sparse" not in (params.sparse_vectors or {}):
         raise RuntimeError(f"Schéma incompatible dans {name} ; aucune suppression automatique.")
-    for field in ("status", "issuer", "source_sha256", "scenario", "audience", "review_catalog", "review_keys", "review_audience"):
+    for field in ("status", "issuer", "source_sha256", "scenario", "audience", "review_catalog", "review_keys", "review_audience", "victim_group", "fiche_id", "version", "digest"):
         db.create_payload_index(name, field, models.PayloadSchemaType.KEYWORD, wait=True)
 
 
