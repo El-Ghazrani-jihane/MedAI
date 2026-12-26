@@ -67,3 +67,23 @@ n'est active. Il n'utilise jamais le modèle pour produire des gestes médicaux.
 La synthèse de fin est déterministe. Les anciens gestes, lorsqu'une fiche
 signée existe, sont repliés dans l'historique et ne sont pas des consignes
 actuelles. Aucune certification clinique n'est fournie par l'installation.
+
+
+### Vérifier rapidement les accès depuis Windows
+
+Après avoir récupéré cette version, pour reconstruire l'interface et l'API
+sans télécharger de modèles ni réindexer les documents :
+
+```powershell
+docker compose up -d --build api frontend proxy
+docker compose ps
+Invoke-RestMethod http://127.0.0.1:8000/health
+Invoke-RestMethod http://127.0.0.1:6333/collections
+Invoke-RestMethod http://127.0.0.1:5173/v1/health
+```
+
+Le proxy expose 8000 (FastAPI) et 6333 (Qdrant) sur la boucle locale
+Windows uniquement. API et Qdrant demeurent sur des réseaux Docker internes.
+Ouvrir les URL dans le navigateur du poste exécutant Docker, de préférence
+avec l'adresse IPv4 `127.0.0.1`. Les volumes nommés sont conservés.
+Ne pas utiliser `docker compose down -v` pour dépanner les accès.

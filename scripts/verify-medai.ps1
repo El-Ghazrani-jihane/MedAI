@@ -17,7 +17,11 @@ try {
         docker compose --profile rag run --rm knowledge search "Reconnaissance de l'arret cardiaque chez un adulte" --issuer ERC --scenario arret_cardiaque --focus reconnaissance --limit 3
         Check-Exit
     }
-    $Base = "http://localhost:5173/v1"
+    # Les trois chemins doivent etre accessibles depuis Windows.
+    Invoke-RestMethod "http://127.0.0.1:8000/health" | Out-Null
+    $collections = Invoke-RestMethod "http://127.0.0.1:6333/collections"
+    if ($collections.status -ne "ok") { throw "Qdrant inaccessible via le proxy local." }
+    $Base = "http://127.0.0.1:5173/v1"
     $Health = Invoke-RestMethod "$Base/health"
     $Health | ConvertTo-Json -Depth 6
     if ($Health.qdrant.status -ne "ok") { throw "Qdrant non disponible depuis FastAPI." }

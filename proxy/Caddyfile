@@ -12,3 +12,17 @@ https://localhost {
     }
     reverse_proxy frontend:80
 }
+
+
+# Ports locaux de développement. Docker ne les publie que sur 127.0.0.1.
+# Le réseau applicatif reste interne, même lorsque Windows ouvre ces URL.
+http://:8000 {
+    request_body {
+        max_size 5MB
+    }
+    reverse_proxy api:8000
+}
+
+http://:6333 {
+    reverse_proxy qdrant:6333
+}

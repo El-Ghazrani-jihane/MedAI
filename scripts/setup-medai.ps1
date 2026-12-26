@@ -43,8 +43,22 @@ try {
     Run-Compose @("config","--quiet")
     Write-Host "[1/5] Qdrant et catalogue documentaire (sans nouveaux embeddings)"
     Run-Compose @("up","-d","qdrant")
-    Wait-Http "http://localhost:6333/collections" | Out-Null
     Run-Compose @("--profile","rag","build","knowledge")
+    # Qdrant ne depend plus d'un port Windows pour demarrer : sonde depuis rag_network.
+    $QdrantProbe = @'
+import time, urllib.request
+for attempt in range(60):
+    try:
+        with urllib.request.urlopen("http://qdrant-rag:6333/collections", timeout=3) as r:
+            if r.status == 200:
+                print("Qdrant joignable sur le reseau Docker.")
+                break
+    except OSError:
+        time.sleep(2)
+else:
+    raise SystemExit("Qdrant indisponible sur rag_network")
+'@
+    Run-Compose @("--profile","rag","run","--rm","--no-deps","--entrypoint","python","knowledge","-c",$QdrantProbe)
     Run-Compose @("--profile","rag","run","--rm","knowledge","init")
     Run-Compose @("--profile","rag","run","--rm","knowledge","enrich")
     Run-Compose @("--profile","rag","run","--rm","knowledge","audit")
@@ -64,8 +78,10 @@ try {
     }
     Write-Host "[4/5] Reconstruction API et frontend, connexion au reseau RAG"
     Run-Compose @("--profile","llm","up","-d","--build")
-    $health = Wait-Http "http://localhost:5173/v1/health"
+    $health = Wait-Http "http://127.0.0.1:5173/v1/health"
     $health | ConvertTo-Json -Depth 6
+    Wait-Http "http://127.0.0.1:6333/collections" | Out-Null
+    Wait-Http "http://127.0.0.1:8000/health" | Out-Null
 
     Write-Host "[5/5] Verification de la source IFRC et indexation incrementale"
     if (!$SkipIFRC) {
@@ -92,12 +108,12 @@ try {
     if (!$SkipIFRC -and (!$audit.manifest_complete -or $audit.index_state -ne "indexed")) {
         throw "Corpus documentaire incomplet : consultez data/knowledge/audit.json."
     }
-    $health = Wait-Http "http://localhost:5173/v1/health"
+    $health = Wait-Http "http://127.0.0.1:5173/v1/health"
     if ($health.qdrant.status -ne "ok") { throw "Qdrant non disponible pour l'API." }
     if (!$SkipModels -and (!$health.ollama_model_ready -or !$health.asr_model_ready)) {
         throw "Un modele local est indisponible. Consultez /v1/health et docker compose logs api ollama."
     }
-    Write-Host "Interface : http://localhost:5173"
-    Write-Host "Qdrant : http://localhost:6333/dashboard"
+    Write-Host "Interface : http://127.0.0.1:5173"
+    Write-Host "Qdrant : http://127.0.0.1:6333/dashboard"
     Write-Host "Installation technique controlee. Les fiches cliniques doivent toujours etre validees par un professionnel habilite."
 } finally { Pop-Location }

@@ -8,8 +8,6 @@ services:
       args:
         WITH_ASR: ${WITH_ASR:-0}
     container_name: medai_api
-    ports:
-      - "127.0.0.1:8000:8000"
     env_file:
       - .env
     environment:
@@ -71,8 +69,6 @@ services:
   qdrant:
     image: qdrant/qdrant:latest
     container_name: medai_qdrant
-    ports:
-      - "127.0.0.1:6333:6333"
     volumes:
       - qdrant_data:/qdrant/storage
     networks:
@@ -121,11 +117,14 @@ services:
       - model_download_network
     command: ["download-model"]
 
-  # Reverse proxy HTTPS local. CA interne à approuver sur le poste de test.
+  # Proxy local : les services internes n’ont pas de ports hôte directs.
+  # HTTPS avec CA interne et ports de diagnostic en boucle locale uniquement.
   proxy:
     image: caddy:2-alpine
     ports:
       - "127.0.0.1:8443:443"
+      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:6333:6333"
     volumes:
       - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
