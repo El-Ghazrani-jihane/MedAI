@@ -8,7 +8,7 @@ import re
 
 from app.knowledge.ifrc_source import IFRC_SECTIONS, IFRC_FILENAME
 
-CATALOG_VERSION = "s2-review-2"
+CATALOG_VERSION = "s2-review-3"
 SCENARIOS = {
     "arret_cardiaque": "Arrêt cardiaque",
     "etouffement": "Étouffement",

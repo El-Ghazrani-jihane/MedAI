@@ -161,6 +161,8 @@ def extract_source(source: Path, output: Path, *, ocr: bool = False) -> dict:
                     for item in items:
                         stream.write(json.dumps(item, ensure_ascii=False) + "\n")
                     report["chunks"] += len(items)
+                    if n == 1 or n % 50 == 0 or n == len(doc):
+                        print(f"{issuer} : pages traitées {n}/{len(doc)} — {report['chunks']} blocs documentaires", flush=True)
                 except Exception as exc:
                     report["errors"].append({"page": n, "error": str(exc)[:300]})
                     # Une source dégradée n'est pas indexable, même si certaines pages passent.

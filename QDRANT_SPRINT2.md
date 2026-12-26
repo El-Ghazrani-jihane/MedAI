@@ -84,20 +84,26 @@ après sauvegarde de l'ancien fichier. Vérifier avant extraction :
 docker compose --profile rag run --rm --no-deps knowledge verify-ifrc
 ```
 
-La vérification est structurelle, pas une signature de l'éditeur. L'empreinte
-SHA-256 de la copie locale est fixée par le manifeste après extraction. Il
+La vérification contrôle la structure, les erreurs de lecture et la
+correspondance avec l'empreinte SHA-256 de l'édition anglaise officielle
+téléchargée et vérifiée le 26 décembre 2026 :
+`eed67bdff38ca8a7628c7b01be5bcd23796601e0d85bb021dc301ec3f9ff8f1f`.
+Ce n'est pas une signature de l'éditeur. Une édition différente exige une
+nouvelle relecture ; le manifeste conserve aussi l'empreinte du fichier. Il
 n'est pas nécessaire de redéployer le modèle ni de supprimer les volumes.
 L'extraction traite les trois PDF, mais `index` ne recalcule que les chunks
 manquants ou incompatibles. L'IFRC contient de nombreuses pages ; la nouvelle
 indexation CPU peut être longue. Si interrompue, la même commande reprend
 les points manquants.
 
-Le catalogue `s2-review-2` ajoute les plages de pages du sommaire officiel :
+Le catalogue `s2-review-3` utilise les pages physiques vérifiées sur le PDF
+officiel de 594 pages. Le sommaire indique 158 pour l'arrêt cardiaque
+adolescent/adulte, mais le titre commence réellement en page 159 :
 
 | Scénario | Pages PDF IFRC |
 | --- | --- |
-| Inconscience | 152–157 |
-| Arrêt cardiaque (adolescent/adulte) | 158–185 |
+| Inconscience | 152–158 |
+| Arrêt cardiaque (adolescent/adulte) | 159–185 |
 | Étouffement | 238–244 |
 | Hémorragie | 256–266 |
 | Brûlure | 288–298 |

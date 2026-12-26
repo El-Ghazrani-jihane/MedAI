@@ -136,3 +136,18 @@ powershell -ExecutionPolicy Bypass -File .\scripts\verify-medai.ps1 -AvecModeles
 
 Les poids et les points Qdrant restent dans les volumes existants.
 Le test audio synthétique ne valide pas la précision de transcription.
+
+
+### Correction de la pagination IFRC
+
+L'édition officielle de 594 pages a été téléchargée et contrôlée : la page
+physique 158 termine le chapitre sur l'inconscience, et le chapitre
+adolescent/adulte sur l'arrêt cardiaque commence à la page 159, malgré le
+sommaire. Le catalogue `s2-review-3` corrige les plages et vérifie
+l'empreinte SHA-256 de l'édition exacte. Les contrôles de décodage et de
+pagination restent actifs. Relancer le script avec `-SkipModels` pour
+récupérer et indexer le PDF, sans recalculer les embeddings déjà compatibles.
+
+Extraction vérifiée localement sur ce fichier avec PyMuPDF 1.26.6 :
+594 pages, 1 326 blocs documentaires, zéro erreur de lecture. Le total
+attendu avec les 472 blocs existants est de 1 798 points après indexation.

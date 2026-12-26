@@ -1,3 +1,4 @@
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -23,16 +24,19 @@ class IFRCSourceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / IFRC_FILENAME
             self.fake_pdf(path)
-            info = verify_ifrc(path, full=True)
+            expected = hashlib.sha256(path.read_bytes()).hexdigest()
+            info = verify_ifrc(path, full=True, expected_sha256=expected)
+            with self.assertRaises(ValueError):
+                verify_ifrc(path, full=True)
             self.assertEqual(info["page_count"], 594)
             self.assertFalse(info["clinical_use"])
             digest = info["source_sha256"]
             manifest = {"sources": [{"issuer": "IFRC", "source": IFRC_FILENAME,
                                      "status": "extracted", "sha256": digest}]}
-            self.assertEqual(extracted_ifrc_digest(path.parent, manifest), digest)
+            self.assertEqual(extracted_ifrc_digest(path.parent, manifest, expected_sha256=expected), digest)
             manifest["sources"][0]["sha256"] = "wrong"
             with self.assertRaises(ValueError):
-                extracted_ifrc_digest(path.parent, manifest)
+                extracted_ifrc_digest(path.parent, manifest, expected_sha256=expected)
 
     def test_wrong_page_count_and_missing_heading(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -58,6 +62,15 @@ class IFRCSourceTests(unittest.TestCase):
                 self.assertIn(review_key(topic, "referentiel"), tag["review_keys"])
                 p["page"] = 1
                 self.assertEqual(catalog_fields(p, digest)["review_keys"], [])
+
+    def test_physical_section_boundary_corrects_printed_index(self):
+        self.assertEqual(IFRC_SECTIONS["inconscience"][:2], (152, 158))
+        self.assertEqual(IFRC_SECTIONS["arret_cardiaque"][:2], (159, 185))
+        digest = "a" * 64
+        payload = {"issuer": "IFRC", "source": IFRC_FILENAME, "source_sha256": digest, "page": 158}
+        self.assertEqual(catalog_fields(payload, digest)["review_topics"], ["inconscience"])
+        payload["page"] = 159
+        self.assertEqual(catalog_fields(payload, digest)["review_topics"], ["arret_cardiaque"])
 
     def test_blocked_manifest_not_used(self):
         self.assertIsNone(extracted_ifrc_digest(Path("/missing"), {"sources": [
