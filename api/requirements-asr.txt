@@ -1,1 +1,4 @@
-faster-whisper>=1.1,<2
+# Faster-Whisper 1.2.1 utilise av.open(metadata_errors=...).
+# PyAV 19 a supprimé cet argument : épingler une version compatible.
+faster-whisper==1.2.1
+av==18.0.0

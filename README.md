@@ -117,3 +117,22 @@ powershell -ExecutionPolicy Bypass -File .\scripts\verify-medai.ps1 -AvecModeles
 La vérification inclut désormais la connexion PostgreSQL réelle via
 `http://127.0.0.1:8000/health/postgres`. Ne pas supprimer les volumes ni
 arrêter les autres installations PostgreSQL de Windows.
+
+
+### Reprise après une incompatibilité PyAV / Faster-Whisper
+
+Faster-Whisper 1.2.1 utilise l'ancien argument `metadata_errors` de PyAV.
+La version 19 de PyAV l'a supprimé. L'image API épingle désormais
+Faster-Whisper 1.2.1 et PyAV 18.0.0 ; le build vérifie le décodage réel d'un
+WAV synthétique avant tout chargement du modèle.
+
+Si les poids Qwen/Whisper sont déjà présents, reconstruire uniquement l'API :
+
+```powershell
+docker compose build api
+docker compose --profile llm up -d --no-build --pull never api
+powershell -ExecutionPolicy Bypass -File .\scripts\verify-medai.ps1 -AvecModeles
+```
+
+Les poids et les points Qdrant restent dans les volumes existants.
+Le test audio synthétique ne valide pas la précision de transcription.

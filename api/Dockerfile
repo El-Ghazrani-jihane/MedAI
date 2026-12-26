@@ -17,6 +17,10 @@ COPY app/ ./app/
 COPY tests_agent/ ./tests_agent/
 ENV PYTHONDONTWRITEBYTECODE=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 LANGSMITH_TRACING=false LANGCHAIN_TRACING_V2=false
 
+# Refuser une image ASR dont le vrai décodeur ne sait pas lire un WAV.
+# Sonde sans modèle et sans accès réseau : aucun téléchargement des poids.
+RUN if [ "$WITH_ASR" = "1" ]; then python -m app.diagnostics check-audio-decoder; fi
+
 # Port utilisé par FastAPI
 EXPOSE 8000
 

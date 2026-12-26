@@ -60,6 +60,20 @@ def silence_wav() -> bytes:
     return buffer.getvalue()
 
 
+def check_audio_decoder(decoder=None) -> dict:
+    """Vérifie le vrai décodeur avant le chargement des poids Whisper."""
+    import numpy as np
+    if decoder is None:
+        from faster_whisper.audio import decode_audio
+        decoder = decode_audio
+    audio = decoder(io.BytesIO(silence_wav()), sampling_rate=16000)
+    if audio.ndim != 1 or audio.size != 16000 or not np.isfinite(audio).all():
+        raise RuntimeError("Décodage audio invalide (PCM mono 16 kHz attendu)")
+    result = {"audio_decoder": "ok", "samples": int(audio.size), "sampling_rate": 16000}
+    print(json.dumps(result), flush=True)
+    return result
+
+
 def check_asr(asr=None) -> dict:
     if asr is None:
         from app.config import settings
@@ -81,7 +95,7 @@ def check_asr(asr=None) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("wait-qdrant", "check-bge", "install-whisper", "check-asr"))
+    parser.add_argument("command", choices=("wait-qdrant", "check-bge", "install-whisper", "check-audio-decoder", "check-asr"))
     args = parser.parse_args()
     if args.command == "wait-qdrant":
         wait_qdrant(os.getenv("QDRANT_URL", "http://qdrant-rag:6333"))
@@ -89,6 +103,8 @@ def main() -> None:
         check_bge()
     elif args.command == "install-whisper":
         install_whisper()
+    elif args.command == "check-audio-decoder":
+        check_audio_decoder()
     elif args.command == "check-asr":
         check_asr()
 
