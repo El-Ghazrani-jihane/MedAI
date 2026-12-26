@@ -87,3 +87,12 @@ Windows uniquement. API et Qdrant demeurent sur des réseaux Docker internes.
 Ouvrir les URL dans le navigateur du poste exécutant Docker, de préférence
 avec l'adresse IPv4 `127.0.0.1`. Les volumes nommés sont conservés.
 Ne pas utiliser `docker compose down -v` pour dépanner les accès.
+
+
+La mise en service utilise des modules Python intégrés aux images pour les
+sondes Qdrant, BGE-M3 et Whisper. Elle n'envoie plus de code Python (ou de
+guillemets imbriqués) au Docker CLI via PowerShell, y compris sous Windows
+PowerShell 5.1. Elle attend explicitement les services locaux avant le test
+conversationnel. Avec `-SkipIFRC`, seuls les modèles et le corpus déjà
+indexé sont préparés ; les téléchargements et builds de modèles peuvent
+être repris en relançant la même commande.

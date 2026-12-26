@@ -173,8 +173,8 @@ services:
       - whisper_model:/models/whisper
     networks:
       - model_download_network
-    entrypoint: ["python", "-c"]
-    command: ["from huggingface_hub import snapshot_download; snapshot_download(repo_id='Systran/faster-whisper-small', local_dir='/models/whisper')"]
+    entrypoint: ["python", "-m", "app.diagnostics"]
+    command: ["install-whisper"]
 
   # Redis
   redis:

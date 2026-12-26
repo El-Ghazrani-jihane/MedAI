@@ -59,7 +59,7 @@ try {
         if (!$Health.ollama_model_ready -or !$Health.asr_model_ready) { throw "Modeles locaux non prets." }
         # Fichier WAV synthetique (silence) : charge Whisper et teste le chemin audio,
         # sans microphone ni donnee de personne. Ce n'est pas une mesure de precision ASR.
-        docker compose exec -T api python -c "import io,wave; from app.services.asr import LocalASR; from app.config import settings; b=io.BytesIO(); w=wave.open(b,'wb'); w.setparams((1,2,16000,0,'NONE','not compressed')); w.writeframes(bytes(32000)); w.close(); print(LocalASR(settings.ASR_MODEL_PATH).transcribe(b.getvalue()))"
+        docker compose exec -T api python -m app.diagnostics check-asr
         Check-Exit
         Write-Host "Chargement et chemin audio Whisper local : OK."
     }

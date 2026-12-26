@@ -44,21 +44,8 @@ try {
     Write-Host "[1/5] Qdrant et catalogue documentaire (sans nouveaux embeddings)"
     Run-Compose @("up","-d","qdrant")
     Run-Compose @("--profile","rag","build","knowledge")
-    # Qdrant ne depend plus d'un port Windows pour demarrer : sonde depuis rag_network.
-    $QdrantProbe = @'
-import time, urllib.request
-for attempt in range(60):
-    try:
-        with urllib.request.urlopen("http://qdrant-rag:6333/collections", timeout=3) as r:
-            if r.status == 200:
-                print("Qdrant joignable sur le reseau Docker.")
-                break
-    except OSError:
-        time.sleep(2)
-else:
-    raise SystemExit("Qdrant indisponible sur rag_network")
-'@
-    Run-Compose @("--profile","rag","run","--rm","--no-deps","--entrypoint","python","knowledge","-c",$QdrantProbe)
+    # Le code Python reste dans l'image : compatible Windows PowerShell 5.1.
+    Run-Compose @("--profile","rag","run","--rm","--no-deps","--entrypoint","python","knowledge","-m","app.diagnostics","wait-qdrant")
     Run-Compose @("--profile","rag","run","--rm","knowledge","init")
     Run-Compose @("--profile","rag","run","--rm","knowledge","enrich")
     Run-Compose @("--profile","rag","run","--rm","knowledge","audit")
@@ -66,7 +53,7 @@ else:
     if (!$SkipModels) {
         Write-Host "[2/5] Ollama : installation locale de $Model"
         Set-LocalOption "OLLAMA_MODEL" $Model
-        Set-LocalOption "OLLAMA_TIMEOUT_SECONDS" "20"
+        Set-LocalOption "OLLAMA_TIMEOUT_SECONDS" "45"
         Run-Compose @("--profile","llm","stop","ollama")
         Run-Compose @("--profile","models","run","--rm","--no-deps","ollama-model")
         Write-Host "[3/5] Whisper : installation locale et activation ASR"
@@ -79,7 +66,21 @@ else:
     Write-Host "[4/5] Reconstruction API et frontend, connexion au reseau RAG"
     Run-Compose @("--profile","llm","up","-d","--build")
     $health = Wait-Http "http://127.0.0.1:5173/v1/health"
+    # Le premier HTTP 200 ne signifie pas que tous les services ont demarre.
+    $ready = $false
+    for ($i=0; $i -lt 60; $i++) {
+        try {
+            $health = Invoke-RestMethod -Uri "http://127.0.0.1:5173/v1/health" -TimeoutSec 12
+            $ready = ($health.qdrant.status -eq "ok" -and $health.redis -eq $true)
+            if (!$SkipModels) {
+                $ready = ($ready -and $health.ollama_model_ready -eq $true -and $health.asr_model_ready -eq $true)
+            }
+            if ($ready) { break }
+        } catch { $ready = $false }
+        Start-Sleep -Seconds 2
+    }
     $health | ConvertTo-Json -Depth 6
+    if (!$ready) { throw "Demarrage incomplet. Consultez /v1/health et docker compose logs --tail=50 api ollama qdrant." }
     Wait-Http "http://127.0.0.1:6333/collections" | Out-Null
     Wait-Http "http://127.0.0.1:8000/health" | Out-Null
 
@@ -90,7 +91,7 @@ else:
             & (Join-Path $PSScriptRoot "prepare-ifrc.ps1")
         }
         # Ne retelecharge pas BGE-M3 s'il est deja disponible.
-        & docker compose --profile rag run --rm --no-deps --entrypoint python knowledge -c "from pathlib import Path; p=Path('/models/bge-m3'); assert (p/'pytorch_model.bin').is_file() and (p/'sparse_linear.pt').is_file()"
+        & docker compose --profile rag run --rm --no-deps --entrypoint python knowledge -m app.diagnostics check-bge
         if ($LASTEXITCODE -ne 0) {
             Run-Compose @("--profile","rag","run","--rm","--no-deps","knowledge-model","download-model")
         }
