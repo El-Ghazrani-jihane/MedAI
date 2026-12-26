@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import './App.css'
-import Accounts, { accountLabels, accountRequest, accountAuthHeaders } from './Accounts.jsx'
+import Accounts, { ArchiveView, accountLabels, accountRequest, accountAuthHeaders } from './Accounts.jsx'
 import Sidebar, { sidebarLabels } from './Sidebar.jsx'
+import { localVoice, localUtterance } from './replyAudio.js'
 
 const labels = {
   fr: { title:'Assistance d’urgence', sub:'Prototype académique · aucun diagnostic', call:'Appelez les secours maintenant', loud:'Activez le haut-parleur et suivez le régulateur.', start:'Ouvrir une session', language:'Langue', situation:'Quel type de situation observez-vous ?', input:'Décrivez ce que vous observez…', send:'Envoyer', victim:'Victime', adult:'Adulte', child:'Enfant', baby:'Nourrisson', unknown:'Inconnu', conscious:'Répond ?', breathing:'Respire normalement ?', yes:'Oui', no:'Non', situationNote:'Informations déclarées', save:'Enregistrer', gps:'Ma position GPS', landmark:'Repère ou adresse', report:'Bilan secouriste', copy:'Copier le bilan', finish:'Terminer la session', confirmCall:'Appel effectué', repeat:'Répéter', unavailable:'Service indisponible. Utilisez les numéros ci-dessus.', microphone:'Enregistrer la voix', stop:'Arrêter', voiceNote:'Parlez : la transcription est envoyée au dialogue. Confirmez les observations à la voix ou au clavier.', suggestion:'Scénario proposé — confirmez votre choix', blocked:'Aucun protocole approuvé pour cette situation. Contactez les secours.', callDone:'Appel déclaré', waiting:'Traitement…', situations:['Arrêt cardiaque','Étouffement','Hémorragie','Brûlure','Inconscience','AVC'] },
@@ -18,10 +19,18 @@ const emergency = [{number:'141',fr:'SAMU',ar:'الإسعاف الطبي',darija
 
 function App(){
   const [lang,setLang]=useState('fr')
+  const [voiceEnabled,setVoiceEnabled]=useState(()=>{try{return localStorage.getItem('medai.voice.enabled')==='1'}catch{return false}})
+  const voiceEnabledRef=useRef(voiceEnabled)
+  const voiceCopy={
+    fr:{label:'Réponses',text:'Texte',voice:'Voix',guest:'Mode invité',home:'Premiers secours',welcome:'Comment puis-je vous aider ?',audioUnavailable:'Audio indisponible. Lisez la réponse à l’écran.',signedOnly:'Pour cette étape, seul un audio approuvé est autorisé.',record:'Microphone',source:'Réponse vocale locale',locate:'Localiser',showReport:'Afficher'},
+    ar:{label:'الإجابات',text:'نص',voice:'صوت',guest:'وضع الضيف',home:'الإسعافات الأولية',welcome:'كيف يمكنني مساعدتك؟',audioUnavailable:'الصوت غير متاح. اقرأ الإجابة.',signedOnly:'يُسمح فقط بصوت معتمد لهذه الخطوة.',record:'ميكروفون',source:'إجابة صوتية محلية',locate:'حدد الموقع',showReport:'عرض'},
+    darija:{label:'الأجوبة',text:'كتابة',voice:'صوت',guest:'بلا حساب',home:'الإسعافات الأولية',welcome:'كيفاش نقدر نعاونك؟',audioUnavailable:'الصوت ما متاحش. قرا الجواب.',signedOnly:'غير الصوت المصادق عليه لهد المرحلة.',record:'ميكروفون',source:'جواب صوتي محلي',locate:'حدد الموقع',showReport:'عرض'}
+  }[lang]
   const [account,setAccount]=useState(null)
   const [accountOpen,setAccountOpen]=useState(null)
   const [saveHistory,setSaveHistory]=useState(()=>{try{return localStorage.getItem('medai.archive.disabled')!=='1'}catch{return true}})
   const [archives,setArchives]=useState([]), [selectedArchive,setSelectedArchive]=useState(null), [sidebarOpen,setSidebarOpen]=useState(false), [accountBusy,setAccountBusy]=useState(false)
+  const [archiveRefresh,setArchiveRefresh]=useState(0)
   const [sessionArchived,setSessionArchived]=useState(false)
   const [historyWarning,setHistoryWarning]=useState(false)
   const a=accountLabels(lang)
@@ -44,12 +53,12 @@ function App(){
   const recorder=useRef(null), timer=useRef(null), stream=useRef(null)
   const t={...labels[lang],...conversationLabels[lang]}
   const nav=sidebarLabels(lang)
-  function refreshArchives(){if(account)accountRequest('/history').then(setArchives).catch(()=>{});else setArchives([])}
-  useEffect(()=>{let live=true;if(!account){setArchives([]);return}accountRequest('/history').then(items=>{if(live)setArchives(items)}).catch(()=>{});return()=>{live=false}},[account?.email,s?.revision,accountOpen])
+  function refreshArchives(){setArchiveRefresh(value=>value+1)}
+  useEffect(()=>{let live=true;if(!account){setArchives([]);return}accountRequest('/history').then(items=>{if(live)setArchives(items)}).catch(()=>{});return()=>{live=false}},[account?.email,s?.revision,archiveRefresh])
   function preference(value){setSaveHistory(value);try{localStorage.setItem('medai.archive.disabled',value?'0':'1')}catch{}}
-  function showHistory(id){setSelectedArchive(id);setAccountOpen('history');setSidebarOpen(false)}
-  function openAccount(mode){setSelectedArchive(null);setAccountOpen(mode);setSidebarOpen(false)}
-  async function logout(){if(accountBusy||busy||recording)return;setAccountBusy(true);setError('');try{await accountRequest('/accounts/logout','POST');setAccount(null);setAccountOpen(null);setSelectedArchive(null);setArchives([]);setSessionArchived(false);setHistoryWarning(false);setSidebarOpen(false)}catch{setError(a.unavailable)}finally{setAccountBusy(false)}}
+  function showHistory(id){if(s||busy||recording||!account)return;setSelectedArchive(id);setSidebarOpen(false);setAccountOpen(null)}
+  function openAccount(mode){if(s||busy||recording)return;clearApprovedPlayback();setSelectedArchive(null);setAccountOpen(mode);setSidebarOpen(false)}
+  async function logout(){if(accountBusy||busy||recording)return;setAccountBusy(true);setError('');try{await accountRequest('/accounts/logout','POST');clearApprovedPlayback();setAccount(null);setAccountOpen(null);setSelectedArchive(null);setArchives([]);setSessionArchived(false);setHistoryWarning(false);setSidebarOpen(false)}catch{setError(a.unavailable)}finally{setAccountBusy(false)}}
   useEffect(()=>{const el=chatHistory.current;if(el)el.scrollTop=el.scrollHeight},[history,busy])
   useEffect(()=>{let active=true;const refresh=()=>fetch('/v1/health',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(h=>{if(active)setHealth(h)}).catch(()=>{if(active)setHealth(null)});refresh();const interval=setInterval(refresh,30000);return()=>{active=false;clearInterval(interval)}},[])
   function append(role,content,protocol=null,responseMs=null){const id=++sequence.current;setHistory(old=>[...old,{id,role,content,protocol,responseMs}])}
@@ -66,31 +75,54 @@ function App(){
     beat();const id=setInterval(beat,60000/s.protocol.metronome_bpm)
     return ()=>clearInterval(id)
   },[metronome,s?.protocol?.metronome_bpm,s?.protocol?.step_id])
-  useEffect(()=>()=>{if(audioUrl.current)URL.revokeObjectURL(audioUrl.current);approvedPlayer.current?.pause();audioContext.current?.close().catch(()=>{})},[])
-  function clearApprovedPlayback(){audioRequest.current?.abort();setAudioNotice(false);setMetronome(false);approvedPlayer.current?.pause();if(audioUrl.current){URL.revokeObjectURL(audioUrl.current);audioUrl.current=null}}
-  async function speakReply(data=s,secret=token){
-    if(!data||!health?.tts_ready||data.protocol)return
-    audioRequest.current?.abort()
-    const control=new AbortController();audioRequest.current=control
-    setAudioNotice(false)
-    try{
-      const response=await fetch('/v1/sessions/'+data.session_id+'/reply-audio?revision='+data.revision,{headers:{Authorization:'Bearer '+secret},cache:'no-store',signal:control.signal})
-      if(!response.ok)throw Error()
-      const blob=await response.blob()
-      if(control.signal.aborted)return
-      approvedPlayer.current?.pause()
-      if(audioUrl.current)URL.revokeObjectURL(audioUrl.current)
-      audioUrl.current=URL.createObjectURL(blob);approvedPlayer.current=new Audio(audioUrl.current)
-      await approvedPlayer.current.play()
-    }catch{if(!control.signal.aborted)setAudioNotice(true)}
+  useEffect(()=>()=>{audioRequest.current?.abort();window.speechSynthesis?.cancel();if(audioUrl.current)URL.revokeObjectURL(audioUrl.current);approvedPlayer.current?.pause();audioContext.current?.close().catch(()=>{})},[])
+  function clearApprovedPlayback(){
+    audioRequest.current?.abort();window.speechSynthesis?.cancel();setAudioNotice(false);setMetronome(false)
+    approvedPlayer.current?.pause();if(audioUrl.current){URL.revokeObjectURL(audioUrl.current);audioUrl.current=null}
   }
-  async function playApproved(){await perform(async()=>{const response=await fetch('/v1/sessions/'+s.session_id+'/audio',{headers:{Authorization:'Bearer '+token},cache:'no-store'});if(!response.ok)throw Error();if(audioUrl.current)URL.revokeObjectURL(audioUrl.current);audioUrl.current=URL.createObjectURL(await response.blob());approvedPlayer.current?.pause();approvedPlayer.current=new Audio(audioUrl.current);await approvedPlayer.current.play()})}
-  async function toggleMetronome(){if(metronome){setMetronome(false);return}try{audioContext.current??=new AudioContext();await audioContext.current.resume();setMetronome(true)}catch{setError(t.unavailable)}}
+  function changeVoice(enabled){
+    voiceEnabledRef.current=enabled;setVoiceEnabled(enabled)
+    try{localStorage.setItem('medai.voice.enabled',enabled?'1':'0')}catch{}
+    clearApprovedPlayback()
+  }
+  async function speakReply(data=s,secret=token){
+    if(!data||!secret||!voiceEnabledRef.current)return
+    clearApprovedPlayback()
+    const control=new AbortController();audioRequest.current=control
+    const active=()=>!control.signal.aborted&&voiceEnabledRef.current
+    // Une fiche clinique n'est jamais lue par une synthèse vocale : audio signé uniquement.
+    const clinical=data.mode==='guidance'||!!data.protocol
+    if(clinical&&!data.protocol?.has_audio){setAudioNotice(true);return}
+    async function serverAudio(){
+      if(!active())return
+      try{
+        const route=clinical?'audio':'reply-audio'
+        const response=await fetch('/v1/sessions/'+data.session_id+'/'+route+'?revision='+data.revision,{headers:{Authorization:'Bearer '+secret},cache:'no-store',signal:control.signal})
+        if(!response.ok)throw Error()
+        const blob=await response.blob();if(!active())return
+        audioUrl.current=URL.createObjectURL(blob);approvedPlayer.current=new Audio(audioUrl.current)
+        await approvedPlayer.current.play()
+      }catch{if(active())setAudioNotice(true)}
+    }
+    if(!clinical&&window.speechSynthesis&&typeof SpeechSynthesisUtterance==='function'){
+      try{
+        const voice=localVoice(window.speechSynthesis.getVoices(),data.language)
+        const utterance=localUtterance(data.message,data.language,voice)
+        if(utterance&&active()){
+          utterance.onerror=()=>{if(active())serverAudio()}
+          window.speechSynthesis.speak(utterance)
+          return
+        }
+      }catch{/* Repli vers la synthèse exécutée dans le conteneur local. */}
+    }
+    await serverAudio()
+  }
+  async function toggleMetronome(){if(!voiceEnabledRef.current)return;if(metronome){setMetronome(false);return}try{audioContext.current??=new AudioContext();await audioContext.current.resume();setMetronome(true)}catch{setError(t.unavailable)}}
   function reportText(r){return [t.report, '—', t.situation+': '+(r.scenario_reported?t.situations[ids.indexOf(r.scenario_reported)]:t.unknown), t.victim+': '+({adulte:t.adult,enfant:t.child,nourrisson:t.baby,inconnu:t.unknown}[r.victim]||t.unknown), t.conscious+': '+({oui:t.yes,non:t.no,inconnu:t.unknown}[r.consciousness_reported]), t.breathing+': '+({oui:t.yes,non:t.no,inconnu:t.unknown}[r.breathing_normal_reported]), t.confirmCall+': '+(r.call_confirmed?t.yes:t.no), t.landmark+': '+(r.location_reported?.landmark||t.unknown), 'GPS: '+(r.location_reported?.latitude!=null?r.location_reported.latitude+', '+r.location_reported.longitude:t.unknown), r.circumstances_reported, 'UTC: '+r.started_at].filter(Boolean).join('\n')}
 
   useEffect(()=>()=>{clearTimeout(timer.current);stream.current?.getTracks().forEach(track=>track.stop())},[])
   useEffect(()=>{
-    const offline=()=>{setMetronome(false);approvedPlayer.current?.pause();setS(prev=>prev?{...prev,protocol:null,choices:[],mode:'blocked',message:labels[prev.language].unavailable}:null);setError(t.unavailable)}
+    const offline=()=>{clearApprovedPlayback();setS(prev=>prev?{...prev,protocol:null,choices:[],mode:'blocked',message:labels[prev.language].unavailable}:null);setError(t.unavailable)}
     window.addEventListener('offline',offline)
     return ()=>window.removeEventListener('offline',offline)
   },[t.unavailable])
@@ -113,12 +145,12 @@ function App(){
     await perform(async()=>{
       setHistoryWarning(false)
       const data=await request('/sessions','POST',{language:lang,save_history:!!account&&saveHistory},'')
-      created=data;setSessionArchived(data.history_saved===true);if(account&&saveHistory&&!data.history_saved)setHistoryWarning(true);setToken(data.token);setHistory([]);received(data);setReport(null);setAccountOpen(null)
+      created=data;setSelectedArchive(null);setSessionArchived(data.history_saved===true);if(account&&saveHistory&&!data.history_saved)setHistoryWarning(true);setToken(data.token);setHistory([]);received(data);setReport(null);setAccountOpen(null)
       if(initial.trim()){
         append('user',initial);setText('')
-        try{received(await request('/sessions/'+data.session_id+'/messages','POST',{kind:'text',value:initial,revision:data.revision},data.token))}
+        try{const reply=await request('/sessions/'+data.session_id+'/messages','POST',{kind:'text',value:initial,revision:data.revision},data.token);received(reply);speakReply(reply,data.token)}
         catch(e){append('assistant',t.unavailable);throw e}
-      }
+      }else if(!recordVoice){speakReply(data,data.token)}
     })
     if(recordVoice&&created)await startRecording(created,created.token)
   }
@@ -131,13 +163,13 @@ function App(){
       if(kind==='text')setText('')
       try{
         const data=await request('/sessions/'+s.session_id+'/messages','POST',{kind,value,revision:s.revision})
-        received(data);setReport(null)
+        received(data);setReport(null);speakReply(data,token)
       }catch(e){append('assistant',t.unavailable);throw e}
     })
   }
   async function saveObs(){
     clearApprovedPlayback()
-    await perform(async()=>{const data=await request('/sessions/'+s.session_id+'/observations','POST',{...obs,revision:s.revision});append('user',t.observationSaved);received(data);setReport(null)})
+    await perform(async()=>{const data=await request('/sessions/'+s.session_id+'/observations','POST',{...obs,revision:s.revision});append('user',t.observationSaved);received(data);setReport(null);speakReply(data,token)})
   }
   async function savePosition(coords=null){
     await perform(async()=>{const data=await request('/sessions/'+s.session_id+'/position','POST',{...(coords?{latitude:coords.latitude,longitude:coords.longitude,accuracy_m:coords.accuracy}:s.location?.latitude!=null?{latitude:s.location.latitude,longitude:s.location.longitude,accuracy_m:s.location.accuracy_m}:{}),landmark,revision:s.revision});setS(prev=>({...prev,...data}));setReport(null)})
@@ -183,19 +215,26 @@ function App(){
   }
   async function close(){clearApprovedPlayback();await perform(async()=>{await request('/sessions/'+s.session_id,'DELETE');setS(null);setToken('');setReport(null);setText('');setLandmark('');setHistory([]);setHistoryWarning(false);setSessionArchived(false);setAccountOpen(null);setSelectedArchive(null);refreshArchives()})}
   async function newConversation(){setSidebarOpen(false);setAccountOpen(null);setSelectedArchive(null);if(s)await close();else{setText('');setHistory([]);setError('')}}
-  return <div className="workspace" dir={lang==='fr'?'ltr':'rtl'} lang={lang==='fr'?'fr':'ar'}>
-    {sidebarOpen&&<button className="sidebar-backdrop" onClick={()=>setSidebarOpen(false)} aria-label={nav.close}/>}
-    <Sidebar lang={lang} account={account} items={archives} active={!!s} disabled={busy||recording||accountBusy} onNew={newConversation} onHistory={showHistory} onLogin={()=>openAccount('login')} onRegister={()=>openAccount('register')} onLogout={logout} saveHistory={saveHistory} onPreference={preference} open={sidebarOpen} onClose={()=>setSidebarOpen(false)} archiveId={selectedArchive}/>
+  if(accountOpen&&!account&&!s)return <Accounts key={accountOpen} initialMode={accountOpen} lang={lang} onAccount={user=>{setArchives([]);setAccount(user);setAccountOpen(null);setSelectedArchive(null);setError('')}} onClose={()=>setAccountOpen(null)}/>
+  return <div className={'workspace '+(!account?'guest-workspace':'')} dir={lang==='fr'?'ltr':'rtl'} lang={lang==='fr'?'fr':'ar'}>
+    {account&&sidebarOpen&&<button className="sidebar-backdrop" onClick={()=>setSidebarOpen(false)} aria-label={nav.close}/>}
+    {account&&<Sidebar lang={lang} account={account} items={archives} active={!!s} disabled={busy||recording||accountBusy} onNew={newConversation} onHistory={showHistory} onLogout={logout} saveHistory={saveHistory} onPreference={preference} open={sidebarOpen} onClose={()=>setSidebarOpen(false)} archiveId={selectedArchive}/>}
     <div className="shell">
-    <header><button className="mobile-menu" onClick={()=>setSidebarOpen(true)} aria-label={nav.open}>☰</button><div className="brand"><span className="brand-mark" aria-hidden="true">✚</span><div><strong>MedAI</strong><small>{t.sub}</small></div></div><label className="language">{t.language}<select value={lang} onChange={e=>setLang(e.target.value)} disabled={!!s||busy}><option value="fr">Français</option><option value="ar">العربية</option><option value="darija">الدارجة</option></select></label><div className="toolbar-status"><span className={'live-dot '+(health?.status==='ok'?'ready':'')}/><small>{health?.status==='ok'?(lang==='fr'?'Services locaux':lang==='ar'?'خدمات محلية':'خدمات محلية'):(lang==='fr'?'Prototype':lang==='ar'?'نموذج أولي':'نموذج جامعي')}</small></div></header>
+    <header className="app-header">
+      {account&&<button className="mobile-menu" onClick={()=>setSidebarOpen(true)} aria-label={nav.open}>☰</button>}
+      <div className="brand">{!account&&<span className="brand-mark" aria-hidden="true">✚</span>}<div><strong>{account?voiceCopy.home:'MedAI'}</strong><small>{t.sub}</small></div></div>
+      <div className="header-actions">
+        <label className="language"><span>{t.language}</span><select value={lang} onChange={e=>{clearApprovedPlayback();setLang(e.target.value)}} disabled={!!s||busy}><option value="fr">Français</option><option value="ar">العربية</option><option value="darija">الدارجة</option></select></label>
+        <div className="voice-preference" role="group" aria-label={voiceCopy.label}><span className="voice-label">{voiceCopy.label}</span><div className="voice-segments"><button aria-pressed={!voiceEnabled} onClick={()=>changeVoice(false)}>{voiceCopy.text}</button><button aria-pressed={voiceEnabled} onClick={()=>changeVoice(true)} title={voiceCopy.source}>◖)) {voiceCopy.voice}</button></div></div>
+        {!account&&!s&&<div className="guest-actions"><button className="secondary" disabled={busy} onClick={()=>openAccount('login')}>{a.login}</button><button className="primary" disabled={busy} onClick={()=>openAccount('register')}>{a.register}</button></div>}
+      </div>
+    </header>
     <main className={s?"session-main":""}>
-      {!s&&<section className="intro"><div className="intro-copy"><h1>{t.title}</h1><p>{local.protocolNotice}</p></div><div className="hero-mark" aria-hidden="true">✚</div></section>}
+      
       <section className="emergency" aria-label={t.call}><div className="emergency-heading"><span aria-hidden="true">!</span><div><h2>{t.call}</h2><p>{t.loud}</p></div></div><div className="numbers">{emergency.map(e=><a key={e.number} href={'tel:'+e.number}><strong>{e.number}</strong><small>{e[lang]}</small></a>)}</div>{s&&<button className="call-confirm" disabled={busy||recording||s.call_confirmed} onClick={()=>turn('call_confirm')}>{s.call_confirmed?'✓ '+t.callDone:t.confirmCall}</button>}</section>
-      {accountOpen&&<Accounts key={accountOpen+String(selectedArchive)} initialMode={accountOpen} initialArchive={selectedArchive} lang={lang} account={account} onAccount={user=>{setAccount(user);setAccountOpen(null);setSelectedArchive(null)}} onLogout={logout} onHistoryChanged={refreshArchives} active={!!s||busy} onClose={()=>{setAccountOpen(null);setSelectedArchive(null)}}/>}
       {error&&<p className="error" role="alert">{error}</p>}
       {historyWarning&&<p className="history-warning" role="status">{a.failed}</p>}
-      {!s?<section className="panel welcome"><div className="welcome-top"><div><h2>{t.conversation}</h2><p className="welcome-copy">{t.hint}</p></div>{account&&<div className="connected-account"><strong>{a.connected}</strong><small>{account.email}</small></div>}</div>
-      {account&&<small className="archive-status"><span className="live-dot"/> {saveHistory?a.autoHistory:a.historyOff}</small>}
+      {account&&selectedArchive&&!s?<ArchiveView key={selectedArchive} lang={lang} id={selectedArchive} onClose={()=>setSelectedArchive(null)} onHistoryChanged={refreshArchives}/>:!s?<section className="welcome"><div className="welcome-top"><span className="welcome-mark" aria-hidden="true">✚</span><h1>{voiceCopy.welcome}</h1><p className="welcome-copy">{t.hint}</p></div>
       <form className="composer landing-composer" onSubmit={e=>{e.preventDefault();if(text.trim())start(text)}}><textarea value={text} onChange={e=>setText(e.target.value)} placeholder={t.input} aria-label={t.input} maxLength={1000} disabled={busy} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();if(text.trim())start(text)}}}/><div><div className="composer-actions"><button type="button" className="secondary" disabled={busy} onClick={()=>start()}>{account?t.start:a.guest}</button><button type="button" className="voice-action" disabled={busy||!health?.asr_model_ready} onClick={()=>start('',true)}>🎙 {local.voiceStart}</button></div><button className="primary" disabled={busy||!text.trim()}>{busy?t.waiting:t.send} ↑</button></div></form>
 </section>:<>
       <div className="session-layout">
@@ -211,23 +250,23 @@ function App(){
           </article>)}
           {busy&&<div className="thinking" role="status">{t.thinking}</div>}
         </div>
-        <div className="chat-bottom">{health?.tts_ready&&!s.protocol&&<button className="listen-button" disabled={busy||recording} onClick={()=>speakReply()}>🔊 {local.listen}</button>}{audioNotice&&<small className="muted">{local.audioFailed}</small>}
+        <div className="chat-bottom">{voiceEnabled&&(!s.protocol||s.protocol.has_audio)&&<button className="listen-button" disabled={busy||recording} onClick={()=>speakReply()}>◖)) {local.listen}</button>}{voiceEnabled&&audioNotice&&<small className="muted" role="status">{s.protocol&&!s.protocol.has_audio?voiceCopy.signedOnly:voiceCopy.audioUnavailable}</small>}
         {!s.protocol&&!s.observation_question&&<details className="scenario-picker" ><summary>{s.scenario&&!s.scenario_confirmed?t.suggestion:t.situation}</summary>
         <div className="scenario-grid">{(s.scenario_options||ids.map((id,i)=>({id,label:t.situations[i]}))).map(o=><button className={s.scenario===o.id?'scenario selected':'scenario'} key={o.id} disabled={busy||recording} onClick={()=>turn('scenario',o.id)}>{o.label}</button>)}</div></details>}
         {s.guidance_available&&!s.guidance_confirmation&&<button className="primary start-guidance" disabled={busy||recording} onClick={()=>turn('scenario',s.scenario)}>{lang==='fr'?'Démarrer le guidage':lang==='ar'?'ابدأ الإرشاد':'بدا التوجيه'}</button>}
         {s.guidance_confirmation&&<div className="choices observation-choices">{[t.yes,t.no].map(value=><button key={value} className="secondary" disabled={busy||recording} onClick={()=>turn('text',value)}>{value}</button>)}</div>}
         {s.observation_question&&!s.guidance_confirmation&&<div className="choices observation-choices">{s.observation_options.map(c=><button key={c.id} disabled={busy||recording} className="secondary" onClick={()=>turn('text',c.label)}>{c.label}</button>)}</div>}
-        {s.protocol&&<div className="step"><small>{s.protocol.fiche_id} · {s.protocol.version} · {s.protocol.step_id}{s.protocol.sources?.length>0&&<> · PDF p. {s.protocol.sources.map(r=>r.page).filter((p,i,a)=>a.indexOf(p)===i).join(', ')}</>}</small><div className="choices">{s.choices.map(c=><button key={c.id} disabled={busy||recording} className="primary" onClick={()=>turn('answer',c.id)}>{c.label}</button>)}<button className="secondary" disabled={busy||recording} onClick={()=>turn('repeat')}>{t.repeat}</button>{s.protocol.has_audio&&<button className="secondary" disabled={busy} onClick={playApproved}>🔊 Audio</button>}{s.protocol.metronome_bpm&&<button className="secondary" onClick={toggleMetronome}>{metronome?'■':'▶'} Métronome</button>}</div></div>}
+        {s.protocol&&<div className="step"><small>{s.protocol.fiche_id} · {s.protocol.version} · {s.protocol.step_id}{s.protocol.sources?.length>0&&<> · PDF p. {s.protocol.sources.map(r=>r.page).filter((p,i,a)=>a.indexOf(p)===i).join(', ')}</>}</small><div className="choices">{s.choices.map(c=><button key={c.id} disabled={busy||recording} className="primary" onClick={()=>turn('answer',c.id)}>{c.label}</button>)}<button className="secondary" disabled={busy||recording} onClick={()=>turn('repeat')}>{t.repeat}</button>{voiceEnabled&&s.protocol.metronome_bpm&&<button className="secondary" onClick={toggleMetronome}>{metronome?'■':'▶'} Métronome</button>}</div></div>}
         <form className="composer" onSubmit={e=>{e.preventDefault();if(text.trim())turn('text',text)}}><textarea aria-label={t.input} placeholder={t.input} maxLength={1000} value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();if(text.trim()&&!busy&&!recording)turn('text',text)}}} disabled={busy||recording}/><div><button type="button" className="secondary" disabled={busy||(!recording&&!health?.asr_model_ready)} onClick={voice} title={!health?.asr_model_ready?t.voiceOff:t.microphone}>{recording?t.stop:'🎙 '+t.microphone}</button><button className="primary" disabled={busy||recording||!text.trim()}>{busy?t.waiting:t.send} ↑</button></div></form><small className="muted">{health?.asr_model_ready?t.voiceNote:t.voiceOff} · {account&&sessionArchived?(historyWarning?a.failed:a.saved):t.end}</small>
         </div>
       </section>
       <aside className="session-sidebar" aria-label={t.actions}>
       <section className="panel"><h2>{t.situationNote}</h2><div className="fields"><label>{t.victim}<select value={obs.victim} onChange={e=>setObs({...obs,victim:e.target.value})}>{[['inconnu',t.unknown],['adulte',t.adult],['enfant',t.child],['nourrisson',t.baby]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>{[['consciousness',t.conscious],['breathing_normal',t.breathing]].map(([key,label])=><label key={key}>{label}<select value={obs[key]} onChange={e=>setObs({...obs,[key]:e.target.value})}><option value="inconnu">{t.unknown}</option><option value="oui">{t.yes}</option><option value="non">{t.no}</option></select></label>)}</div><label>{t.input}<input value={obs.circumstances} maxLength={250} onChange={e=>setObs({...obs,circumstances:e.target.value})}/></label><button className="secondary" disabled={busy||recording} onClick={saveObs}>{t.save}</button></section>
-      <section className="panel"><div className="panel-top"><h2>{t.gps}</h2><button className="secondary" disabled={busy||recording} onClick={gps}>{t.gps}</button></div>{s.location&&<p className="position">{s.location.latitude!=null?Number(s.location.latitude).toFixed(5)+', '+Number(s.location.longitude).toFixed(5):''} {s.location.landmark}</p>}{gpsStatus&&<small className="muted" role="status">{gpsStatus}</small>}<form className="position-form" onSubmit={e=>{e.preventDefault();savePosition()}}><input aria-label={t.landmark} placeholder={t.landmark} value={landmark} maxLength={250} onChange={e=>setLandmark(e.target.value)}/><button className="secondary" disabled={busy||recording||!landmark.trim()}>{t.save}</button></form></section>
-      <section className="panel"><div className="panel-top"><h2>{t.report}</h2><button className="secondary" disabled={busy||recording} onClick={()=>perform(async()=>setReport(await request('/sessions/'+s.session_id+'/bilan')))}>{t.report}</button></div>{report&&<><pre>{reportText(report)}</pre><button className="secondary" onClick={()=>navigator.clipboard.writeText(reportText(report)).catch(()=>setError(t.unavailable))}>{t.copy}</button></>}</section>
+      <section className="panel"><div className="panel-top"><h2>{t.gps}</h2><button className="secondary" disabled={busy||recording} onClick={gps}>{voiceCopy.locate}</button></div>{s.location&&<p className="position">{s.location.latitude!=null?Number(s.location.latitude).toFixed(5)+', '+Number(s.location.longitude).toFixed(5):''} {s.location.landmark}</p>}{gpsStatus&&<small className="muted" role="status">{gpsStatus}</small>}<form className="position-form" onSubmit={e=>{e.preventDefault();savePosition()}}><input aria-label={t.landmark} placeholder={t.landmark} value={landmark} maxLength={250} onChange={e=>setLandmark(e.target.value)}/><button className="secondary" disabled={busy||recording||!landmark.trim()}>{t.save}</button></form></section>
+      <section className="panel"><div className="panel-top"><h2>{t.report}</h2><button className="secondary" disabled={busy||recording} onClick={()=>perform(async()=>setReport(await request('/sessions/'+s.session_id+'/bilan')))}>{voiceCopy.showReport}</button></div>{report&&<><pre>{reportText(report)}</pre><button className="secondary" onClick={()=>navigator.clipboard.writeText(reportText(report)).catch(()=>setError(t.unavailable))}>{t.copy}</button></>}</section>
       <button className="finish" onClick={close} disabled={busy||recording}>{t.finish}</button>
       </aside></div></>}
-    </main><footer>MedAI 3.1.0 · ENSA Tanger</footer>
+    </main><footer>MedAI 3.2.0 · ENSA Tanger</footer>
   </div></div>
 }
 export default App

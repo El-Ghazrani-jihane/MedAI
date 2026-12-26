@@ -1,16 +1,16 @@
 # MedAI — Conversation et comptes facultatifs
 
-## Mise à jour (Windows, branche feature/qdrant)
+## Mise à jour (Windows, branche agentAi)
 
-Pour la version 2.2, utiliser la procédure de [CHAT_RAPIDE.md](CHAT_RAPIDE.md).
+Pour MedAI 3.2, utiliser la procédure suivante.
 
 Si les modèles et les trois PDF sont déjà indexés, il ne faut **ni** relancer
 le script d'installation complet, ni télécharger BGE-M3, Qwen ou Whisper.
 
 ```powershell
-git pull origin feature/qdrant
-docker compose --profile llm up -d --build api frontend proxy
-docker compose exec -T api python -m app.diagnostics check-accounts-db
+git switch agentAi
+git pull origin agentAi
+powershell -ExecutionPolicy Bypass -File .\scripts\update-medai-chat.ps1
 ```
 
 La dernière commande crée des comptes et une conversation entièrement
@@ -37,7 +37,7 @@ indépendamment de l'état du compte.
 - MedAI identifie une situation possible (règles NLP puis classification
   locale structurée par Ollama si nécessaire).
 - Confirmer le scénario par le bouton ou par « oui » dans le dialogue.
-  La confirmation textuelle ouvre uniquement le bilan, jamais un geste.
+  Une fiche applicable et signée doit être vérifiée avant tout guidage ; sinon, le dialogue prépare les observations et le bilan.
 - Répondre aux questions successives, par exemple « C'est un adulte »,
   « Il me répond », « Il respire normalement ». Les réponses courtes
   explicites en français, arabe et darija sont prises en charge.
@@ -50,16 +50,25 @@ indépendamment de l'état du compte.
 
 1. Depuis l’accueil, choisir **Créer un compte** (adresse e-mail et mot
    de passe d'au moins 12 caractères) ou **Se connecter**.
-2. Avant d'envoyer le premier message, cocher explicitement **Conserver
-   cette conversation dans mon historique** si souhaité.
+2. L’authentification est une page dédiée, sans navigation de l’application. Au retour, le menu latéral affiche les conversations. L’historique est automatique pour les nouvelles sessions connectées ; il peut être désactivé dans **Confidentialité**, sans question à chaque session.
 3. Discuter normalement, par texte ou via la transcription vocale à confirmer.
-4. Terminer la session. Dans **Mes conversations**, ouvrir, consulter ou
-   supprimer une archive. Le même compte retrouve ses archives après une
-   reconnexion ou le rechargement de la page.
+4. Terminer la session. Dans le menu latéral, choisir une conversation pour la consulter ou la supprimer. Les archives sont retrouvées après reconnexion. Le bouton **Se déconnecter** est uniquement dans le menu latéral ; celui-ci disparaît après déconnexion.
 
 Les archives sont en lecture seule. Pour une nouvelle urgence, ouvrir une
 nouvelle session plutôt que reprendre des observations anciennes.
 Une connexion n'est jamais requise pour accéder au mode invité.
+
+### Réponses vocales
+
+Le choix **Texte / Voix** est indépendant du microphone. Le mode Texte
+(par défaut) ne lit aucun message et arrête immédiatement la lecture en
+cours. Le mode Voix lit automatiquement les nouvelles réponses : une voix
+installée sur l'appareil est préférée si elle est déclarée locale et
+correspond à la langue, sinon le serveur utilise eSpeak NG en local.
+L'accent et la qualité dépendent des voix disponibles, notamment en darija.
+Les consignes cliniques ne sont jamais synthétisées : seulement leur
+enregistrement signé et contrôlé, si disponible. Aucun nouveau modèle
+vocal n'est nécessaire.
 
 ## Architecture
 

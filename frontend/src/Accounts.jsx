@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 const copy = {
   fr:{account:'Mon compte', login:'Se connecter', register:'Créer un compte', logout:'Se déconnecter', email:'Adresse e-mail', password:'Mot de passe (12 caractères minimum)', history:'Mes conversations', empty:'Aucune conversation enregistrée.', loading:'Chargement…', error:'Impossible de terminer cette action. Vérifiez vos identifiants ou réessayez.', consent:'Conserver cette conversation dans mon historique', privacy:'Facultatif : les messages peuvent contenir des données sensibles. N’indiquez pas de nom, adresse ou identifiant de patient. Les coordonnées GPS et les consignes cliniques ne sont pas archivées. Vous pouvez supprimer vos conversations.', archive:'Archive — lecture seule, ne pas utiliser comme consigne de secours.', delete:'Supprimer', confirm:'Supprimer définitivement cette conversation ?', back:'Retour à la liste', close:'Fermer', guest:'Continuer sans compte', active:'Terminez la session active avant de changer de compte.', failed:'Historique non enregistré ou incomplet. La session de secours reste disponible.', saved:'Historique enregistré dans votre compte', you:'Vous', assistant:'MedAI'},
@@ -26,9 +26,10 @@ try{accountToken=sessionStorage.getItem(KEY)||''}catch{}
 function remember(token=''){accountToken=token;try{if(token)sessionStorage.setItem(KEY,token);else sessionStorage.removeItem(KEY)}catch{}}
 export function accountAuthHeaders(){return accountToken?{Authorization:'Bearer '+accountToken}:{}}
 export async function accountRequest(path, method='GET', body){
+  const requestToken=accountToken
   const response=await fetch('/v1'+path,{method,headers:{'X-MedAI-Action':'1',...accountAuthHeaders(),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(12000)})
   if(!response.ok){
-    if(path==='/accounts/me'&&response.status===401)remember()
+    if(path==='/accounts/me'&&response.status===401&&accountToken===requestToken)remember()
     throw Object.assign(new Error('account'),{status:response.status})
   }
   if(response.status===204){if(path==='/accounts/logout')remember();return null}
@@ -43,30 +44,57 @@ export async function accountRequest(path, method='GET', body){
   return data
 }
 
-export default function Accounts({lang,account,onAccount,active,onClose,initialMode='login',initialArchive=null,onLogout,onHistoryChanged}){
-  const t=accountLabels(lang)
+
+const authUi={
+  fr:{welcome:'Votre espace MedAI',loginIntro:'Retrouvez vos conversations de premiers secours.',registerIntro:'Créez votre espace personnel pour retrouver vos conversations.',newAccount:'Vous n’avez pas de compte ?',existing:'Vous avez déjà un compte ?',password:'Mot de passe',secure:'Espace personnel · Accès local',guestNote:'En cas d’urgence, accédez directement à l’assistance sans compte.',back:'Retour à MedAI',archiveError:'Impossible de charger cette conversation.'},
+  ar:{welcome:'مساحتك في MedAI',loginIntro:'استرجع محادثات الإسعافات الأولية.',registerIntro:'أنشئ مساحتك الشخصية لاسترجاع المحادثات.',newAccount:'ليس لديك حساب؟',existing:'لديك حساب بالفعل؟',password:'كلمة المرور',secure:'مساحة شخصية · وصول محلي',guestNote:'في حالة الطوارئ، استخدم المساعدة مباشرة دون حساب.',back:'العودة إلى MedAI',archiveError:'تعذر تحميل المحادثة.'},
+  darija:{welcome:'الفضاء ديالك فـ MedAI',loginIntro:'رجع للمحادثات ديال الإسعاف.',registerIntro:'فتح الحساب باش ترجع للمحادثات.',newAccount:'ما عندكش حساب؟',existing:'عندك حساب؟',password:'كلمة السر',secure:'فضاء شخصي · دخول محلي',guestNote:'فحالة الطوارئ، دخل للمساعدة بلا حساب.',back:'رجع لـ MedAI',archiveError:'ما قدرناش نحملو المحادثة.'}
+}
+export default function Accounts({lang,onAccount,onClose,initialMode='login'}){
+  const t=accountLabels(lang), u=authUi[lang]
   const [mode,setMode]=useState(initialMode==='register'?'register':'login'), [email,setEmail]=useState(''), [password,setPassword]=useState('')
-  const [confirmPassword,setConfirmPassword]=useState('')
-  const panel=useRef(null)
-  useEffect(()=>{panel.current?.scrollIntoView({block:'start',behavior:'smooth'});panel.current?.querySelector('input')?.focus({preventScroll:true})},[])
-  const [items,setItems]=useState([]), [detail,setDetail]=useState(null), [error,setError]=useState(false), [busy,setBusy]=useState(false)
-  useEffect(()=>{
-    let current=true
-    setDetail(null);setItems([]);setError('')
-    if(account){setBusy(true);accountRequest('/history').then(async data=>{if(current)setItems(data);if(initialArchive){const archive=await accountRequest('/history/'+initialArchive);if(current)setDetail(archive)}}).catch(e=>{if(current)setError(errorText(e))}).finally(()=>{if(current)setBusy(false)})}
-    return ()=>{current=false}
-  },[account])
-  function errorText(e){return ({401:t.invalid,403:t.unavailable,404:t.update,409:t.exists,422:t.invalidForm,429:t.limited,503:t.unavailable})[e?.status]||t.unavailable}
-  async function run(fn){if(busy)return;setBusy(true);setError('');try{await fn()}catch(e){setError(errorText(e))}finally{setBusy(false)}}
-  async function submit(e){e.preventDefault();if(mode==='register'&&password!==confirmPassword){setError(t.mismatch);return}await run(async()=>{const user=await accountRequest('/accounts/'+mode,'POST',{email,password});setEmail('');setPassword('');setConfirmPassword('');onAccount(user)})}
-  async function remove(id){if(!window.confirm(t.confirm))return;await run(async()=>{await accountRequest('/history/'+id,'DELETE');setItems(list=>list.filter(item=>item.id!==id));setDetail(null);onHistoryChanged?.()})}
-  return <section className="panel account-panel" ref={panel} aria-label={t.account}>
-    <div className="panel-top"><h2>{account?t.history:mode==='register'?t.registerTitle:t.loginTitle}</h2><button type="button" className="secondary" onClick={onClose}>{t.close}</button></div>
+  const [confirmPassword,setConfirmPassword]=useState(''), [error,setError]=useState(''), [busy,setBusy]=useState(false)
+  function switchMode(next){setMode(next);setPassword('');setConfirmPassword('');setError('')}
+  async function submit(e){
+    e.preventDefault();if(busy)return
+    if(mode==='register'&&password!==confirmPassword){setError(t.mismatch);return}
+    setBusy(true);setError('')
+    try{const user=await accountRequest('/accounts/'+mode,'POST',{email,password});onAccount(user)}
+    catch(e){setError(({401:t.invalid,403:t.unavailable,404:t.update,409:t.exists,422:t.invalidForm,429:t.limited,503:t.unavailable})[e?.status]||t.unavailable)}
+    finally{setBusy(false)}
+  }
+  return <main className="auth-screen" dir={lang==='fr'?'ltr':'rtl'} lang={lang==='fr'?'fr':'ar'}>
+    <div className="auth-visual" aria-hidden="true"><div className="auth-visual-brand"><span className="brand-mark">✚</span> MedAI</div><div className="auth-art"><span>✚</span></div><div className="auth-visual-copy"><strong>{u.welcome}</strong><small>{u.secure}</small></div></div>
+    <section className="auth-content" aria-label={t.account}>
+      <button className="auth-back" type="button" disabled={busy} onClick={onClose}>← {u.back}</button>
+      <div className="auth-form-wrap">
+        <div className="auth-brand"><span className="brand-mark">✚</span><strong>MedAI</strong></div>
+        <h1>{mode==='register'?t.registerTitle:t.loginTitle}</h1>
+        <p className="auth-intro">{mode==='register'?u.registerIntro:u.loginIntro}</p>
+        {error&&<p className="error" role="alert">{error}</p>}
+        <form className="account-form" onSubmit={submit}>
+          <label>{t.email}<input type="email" autoComplete="email" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} /></label>
+          <label>{mode==='register'?t.password:u.password}<input type="password" autoComplete={mode==='login'?'current-password':'new-password'} minLength={12} maxLength={128} required value={password} onChange={e=>setPassword(e.target.value)}/></label>
+          {mode==='register'&&<label>{t.confirmPassword}<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/></label>}
+          {mode==='register'&&<p className="auth-privacy">{t.historyNotice}</p>}
+          <button className="primary auth-submit" disabled={busy}>{busy?t.loading:mode==='login'?t.login:t.register}</button>
+        </form>
+        <p className="auth-switch">{mode==='login'?u.newAccount:u.existing} <button type="button" disabled={busy} onClick={()=>switchMode(mode==='login'?'register':'login')}>{mode==='login'?t.register:t.login}</button></p>
+        <div className="auth-guest"><p>{u.guestNote}</p><button type="button" className="secondary" disabled={busy} onClick={onClose}>{t.guest}</button></div>
+      </div>
+    </section>
+  </main>
+}
+
+export function ArchiveView({lang,id,onClose,onHistoryChanged}){
+  const t=accountLabels(lang),u=authUi[lang]
+  const [detail,setDetail]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(true)
+  useEffect(()=>{let live=true;accountRequest('/history/'+id).then(data=>{if(live)setDetail(data)}).catch(()=>{if(live)setError(u.archiveError)}).finally(()=>{if(live)setBusy(false)});return()=>{live=false}},[id,u.archiveError])
+  async function remove(){if(busy||!window.confirm(t.confirm))return;setBusy(true);try{await accountRequest('/history/'+id,'DELETE');onHistoryChanged();onClose()}catch{setError(t.error);setBusy(false)}}
+  return <section className="panel archive-view" aria-label={t.archive}>
+    <div className="panel-top archive-top"><div><small>{t.history}</small><h2>{detail?.title||t.loading}</h2>{detail?.updated_at&&<small>{new Date(detail.updated_at).toLocaleString(lang==='fr'?'fr-FR':'ar-MA')}</small>}</div><button className="secondary" onClick={onClose}>{t.close}</button></div>
+    <p className="archive-notice">{t.archive}</p>
     {error&&<p className="error" role="alert">{error}</p>}
-    {account?<><div className="account-row"><span>{account.email}</span><button className="secondary" disabled={busy} onClick={onLogout}>{t.logout}</button></div>
-    {active&&<small className="muted">{t.active}</small>}
-    {detail?<div className="archive-view"><button className="secondary" onClick={()=>setDetail(null)}>{t.back}</button><h3>{detail.title}</h3><p className="archive-notice">{t.archive}</p><div className="archive-messages">{detail.messages.map(m=><article key={m.sequence} className={'archive-message '+m.role}><strong>{m.role==='user'?t.you:t.assistant}</strong><p>{m.content}</p></article>)}</div><button className="danger-link" disabled={busy} onClick={()=>remove(detail.id)}>{t.delete}</button></div>:<div className="archive-list">{busy?<p>{t.loading}</p>:items.length===0?<p className="muted">{t.empty}</p>:items.map(item=><div className="archive-item" key={item.id}><button className="archive-open" disabled={busy} onClick={()=>run(async()=>setDetail(await accountRequest('/history/'+item.id)))}><strong>{item.title}</strong><small>{new Date(item.updated_at).toLocaleString(lang==='fr'?'fr-FR':'ar-MA')}</small></button><button className="danger-link" disabled={busy} onClick={()=>remove(item.id)}>{t.delete}</button></div>)}</div>}</>:
-    <><p className="account-description">{t.optional}</p><p className="privacy-notice">{t.historyNotice}</p><div className="account-tabs"><button className={mode==='login'?'primary':'secondary'} onClick={()=>{setMode('login');setConfirmPassword('');setError('')}}>{t.login}</button><button className={mode==='register'?'primary':'secondary'} onClick={()=>{setMode('register');setConfirmPassword('');setError('')}}>{t.register}</button></div>
-    {active?<p className="muted">{t.active}</p>:<form className="account-form" onSubmit={submit}><label>{t.email}<input type="email" autoComplete="email" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label><label>{t.password}<input type="password" autoComplete={mode==='login'?'current-password':'new-password'} minLength={12} maxLength={128} required value={password} onChange={e=>setPassword(e.target.value)}/></label>{mode==='register'&&<label>{t.confirmPassword}<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/></label>}<button className="primary" disabled={busy}>{busy?t.loading:mode==='login'?t.login:t.register}</button><button type="button" className="secondary" onClick={onClose}>{t.guest}</button></form>}</>}
+    {detail&&<><div className="archive-messages">{detail.messages.map(m=><article key={m.sequence} className={'chat-turn '+m.role}><div className="turn-body"><div className="turn-name">{m.role==='user'?t.you:t.assistant}</div><div className="bubble">{m.content}</div></div></article>)}</div><button className="danger-link" disabled={busy} onClick={remove}>{t.delete}</button></>}
   </section>
 }

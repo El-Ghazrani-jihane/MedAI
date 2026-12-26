@@ -13,13 +13,13 @@ dépendances Presidio et eSpeak NG.
 Si les services de stockage sont arrêtés, démarrer d'abord
 `docker compose up -d postgres redis qdrant`. Conserver .env et ses paramètres
 ASR_ENABLED / WITH_ASR ainsi que le modèle Ollama installé.
-Ouvrir http://127.0.0.1:5173/?v=3.0.0 puis Ctrl+F5.
+Ouvrir http://127.0.0.1:5173/ puis Ctrl+F5.
 
 ## Parcours
 - Sans compte : saisir une description ou parler directement. La session
   temporaire est disponible sans mot de passe.
 - Avec compte : inscription (12 caractères minimum), connexion, choisir
-  explicitement la conservation de l'historique, puis démarrer une session.
+  puis démarrer une session. L’historique automatique est configurable dans Confidentialité.
   L'archive est privée, en lecture seule, et supprimable ; pas de GPS ni de
   consignes cliniques archivés. Éviter toute donnée permettant d'identifier
   une victime. Le jeton opaque expire et est révocable ; mot de passe haché.
@@ -50,7 +50,7 @@ Ouvrir http://127.0.0.1:5173/?v=3.0.0 puis Ctrl+F5.
 | RAG strict et données | Extraction PDF, index hybride BGE-M3 dense+sparse ; collections documentaire et clinique séparées ; sélection exacte par métadonnées et contrôle de signature | Index documentaire ≠ protocole validé. Relecture/approbation humaine par professionnel habilité, versions, traductions validées, publication signée ; vérifier le nombre exact local via health |
 | LangGraph déterministe | Route, classify, resolve, render ; Pydantic ; vérification applicable/signature, révision anti-rejeu | Cas cliniques exhaustifs et évaluation de sûreté ; gestes jamais inventés |
 | Bilan secouriste | Victime, conscience, respiration, circonstances déclarées, appel, localisation | Compléter et valider la structure avec les professionnels ; pas de diagnostic |
-| ASR et TTS | Whisper local et transcription réellement envoyée ; confirmation des observations ; eSpeak local des phrases fixes | Mesures de reconnaissance bruit/stress FR/ar/darija, qualité TTS et tests micro réels ; sélection clinique explicite et audio signé à valider |
+| ASR et TTS | Whisper local et transcription réellement envoyée ; confirmation des observations ; voix locale de l'appareil ou eSpeak local des phrases fixes | Mesures de reconnaissance bruit/stress FR/ar/darija, qualité TTS et tests micro réels ; sélection clinique explicite et audio signé à valider |
 | GPS automatique | Permission navigateur à l'ouverture, repère manuel, affichage | Test GPS navigateur/appareil réel et HTTPS certifié |
 | Presidio et Pydantic | Deux PatternRecognizer Presidio pour courriel/téléphone, secours par regex ; contrats Pydantic et sorties fixes | Ce n'est pas une anonymisation exhaustive : noms/adresses/identifiants complexes et évaluation multilingue restent à couvrir |
 | Docker souverain | Réseaux internes, API/Ollama/Qdrant/Postgres/Redis séparés, volume modèles, téléchargements explicites | Audit réseau/egress, images figées, gestion secrets et capacité CPU/GPU |
@@ -83,3 +83,12 @@ validé. Ne pas utiliser ce prototype en situation réelle avant validation.
 - Test DOM de la chaîne micro -> transcription -> message -> réponse avec
   microphone et ASR simulés. Ce test ne mesure pas Whisper réel ni le son
   eSpeak ; ils restent à vérifier dans Docker sur le PC de l'équipe.
+
+### Interface v3.2
+
+Inscription et connexion hors de l'espace de discussion. L'historique et
+la déconnexion résident dans la navigation latérale, rendue uniquement
+pour les comptes. La préférence Texte/Voix (non sensible) est conservée
+localement. Le microphone reste indépendant. Vérifier sur chaque appareil
+la voix locale et la lecture effective ; les étapes cliniques exigent
+toujours l'audio approuvé. La qualité de la darija dépend de la voix installée.

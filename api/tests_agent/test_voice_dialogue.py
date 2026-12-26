@@ -77,6 +77,12 @@ class VoiceDialogueTests(unittest.TestCase):
             self.assertEqual(r.content,b"RIFFtest")
             say.assert_called_once_with(self.state["message"],"fr")
 
+    def test_approved_audio_rejects_stale_revision(self):
+        self.speak("Il perd beaucoup de sang")
+        url=self.path+"/audio"
+        self.assertEqual(self.client.get(url,params={"revision":0},headers=self.headers).status_code,409)
+        self.assertEqual(self.client.get(url,params={"revision":self.state["revision"]},headers=self.headers).status_code,404)
+
     def test_pii_patterns(self):
         result=redact("Contact: test@example.test ou +212 612 345 678")
         self.assertIn("[email]",result)

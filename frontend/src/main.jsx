@@ -3,6 +3,14 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
 
+// Les paramètres de campagne ne participent pas au fonctionnement de MedAI.
+const url = new URL(window.location.href)
+const before = url.search
+for (const key of [...url.searchParams.keys()]) {
+  if (key.startsWith('utm_') || (key === 'v' && /^\d+\.\d+\.\d+$/.test(url.searchParams.get(key)))) url.searchParams.delete(key)
+}
+if (before !== url.search) window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <App />

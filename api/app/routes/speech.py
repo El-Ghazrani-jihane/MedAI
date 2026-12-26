@@ -26,7 +26,7 @@ async def transcribe(session_id: str, request: Request, audio: UploadFile = File
 
 
 @router.get("/sessions/{session_id}/audio")
-def approved_audio(session_id: str, request: Request, token: str = Depends(access)):
+def approved_audio(session_id: str, request: Request, revision: int | None = None, token: str = Depends(access)):
     """Audio préenregistré uniquement, signé avec la fiche et recontrôlé."""
     import hashlib
     from pathlib import Path
@@ -34,6 +34,9 @@ def approved_audio(session_id: str, request: Request, token: str = Depends(acces
     from app.guardrails.protocols import digest
     from fastapi.responses import Response
     s = session(request, session_id, token)
+    if revision is not None:
+        from app.routes.sessions import check_revision
+        check_revision(s, revision)
     try:
         p = request.app.state.registry.find(s.scenario, s.victim, s.language) if s.scenario_confirmed and s.mode == "guidance" and not s.pending_guidance else None
         if not p or not p.applicable(s) or digest(p) != s.protocol_digest or not s.step_id:

@@ -11,7 +11,7 @@ Le système repose sur une architecture déterministe et sécurisée (Guardrails
 - Interface vocale et multilingue (Français, Arabe, Darija).
 - Géolocalisation pour faciliter l'intervention des secours.
 - Génération d'un bilan secouriste pour la transmission aux équipes médicales.
-- Conversation texte/voix sans inscription ; compte facultatif et historique privé sur consentement.
+- Conversation texte/voix sans inscription ; compte facultatif et historique privé facultatif.
 
 ## Stack technique
 - **Backend :** Python, FastAPI, LangGraph.
@@ -73,7 +73,7 @@ le graphe recueille les observations déclarées quand aucune fiche applicable
 n'est active. Il n'utilise jamais le modèle pour produire des gestes médicaux.
 La synthèse de fin est déterministe. Les anciens gestes, lorsqu'une fiche
 signée existe, sont repliés dans l'historique et ne sont pas des consignes
-actuelles. Avec un compte et un consentement explicite à l'archivage, les échanges non cliniques peuvent être conservés dans PostgreSQL. Aucune certification clinique n'est fournie par l'installation.
+actuelles. Avec un compte, les échanges non cliniques des nouvelles sessions sont archivés dans PostgreSQL par défaut ; l’utilisateur peut désactiver l’historique dans Confidentialité avant de démarrer une session. Aucune certification clinique n'est fournie par l'installation.
 
 
 ### Vérifier rapidement les accès depuis Windows
@@ -175,3 +175,14 @@ Voir [GUIDAGE_A_VALIDER.md](GUIDAGE_A_VALIDER.md). La voie de détresse
 fonctionne sans modèle ; la sidebar permet aussi la déconnexion pendant
 une session sans interrompre le recueil. L'historique est automatique
 pour les comptes par défaut, avec réglage global de confidentialité.
+
+
+### MedAI v3.2 — parcours compte, interface et voix
+
+- Parcours de connexion et d’inscription indépendants, accès invité sans barre latérale.
+- Historique privé dans la navigation latérale des comptes ; une archive s’ouvre en lecture seule dans l’espace principal.
+- Déconnexion uniquement dans la navigation, avec retour à l’espace invité.
+- Mode **Texte** par défaut ou **Voix** en lecture automatique, indépendamment du microphone. Une voix installée localement est préférée ; aucun service distant n’est sélectionné. Les enregistrements des étapes cliniques restent soumis à leur signature.
+- Mise à jour sans réindexation : depuis la branche `agentAi`, exécuter `scripts/update-medai-chat.ps1`. Ouvrir `http://127.0.0.1:5173/`.
+
+La version 3.2 ne modifie ni les fiches médicales ni la collection documentaire. Le guidage est conditionné par les fiches approuvées ; voir [GUIDAGE_A_VALIDER.md](GUIDAGE_A_VALIDER.md).
