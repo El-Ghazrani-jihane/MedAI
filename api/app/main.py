@@ -18,13 +18,13 @@ from app.routes.accounts import router as accounts_router
 from app.services.accounts import AccountStore
 
 def create_app(*, store=None, classifier=None, registry=None, asr=None, db=None, accounts=None):
-    app = FastAPI(title=settings.APP_NAME, version="2.1.0",
+    app = FastAPI(title=settings.APP_NAME, version="2.2.0",
                   docs_url="/docs" if settings.APP_ENV == "development" else None,
                   redoc_url=None)
     # Aucun service réseau n'est contacté à l'import. Connexion effectuée à la demande.
     db = db if db is not None else client(settings.QDRANT_URL, timeout=3)
     store = store if store is not None else RedisStore(settings.REDIS_URL, settings.SESSION_TTL_SECONDS)
-    classifier = classifier if classifier is not None else Classifier(settings.OLLAMA_BASE_URL, settings.OLLAMA_MODEL, settings.OLLAMA_TIMEOUT_SECONDS)
+    classifier = classifier if classifier is not None else Classifier(settings.OLLAMA_BASE_URL, settings.OLLAMA_MODEL, settings.OLLAMA_TIMEOUT_SECONDS, settings.CHAT_INTENT_TIMEOUT_SECONDS)
     registry = registry if registry is not None else Registry(db, Path(settings.APPROVED_PROTOCOL_DIR), Path(settings.TRUSTED_REVIEWERS_FILE))
     app.state.store, app.state.registry, app.state.db = store, registry, db
     app.state.graph = build_graph(classifier, registry)
@@ -77,7 +77,7 @@ def create_app(*, store=None, classifier=None, registry=None, asr=None, db=None,
 
     @app.get("/health")
     def health():
-        return {"status": "OK"}
+        return {"status": "OK", "version": app.version}
 
     @app.get("/health/qdrant")
     def qdrant_health():
@@ -118,7 +118,8 @@ def create_app(*, store=None, classifier=None, registry=None, asr=None, db=None,
             redis_ok = False
         ollama_ready = classifier.ready() if hasattr(classifier, "ready") else False
         asr_ready = bool(app.state.asr and getattr(app.state.asr, "ready", lambda: False)())
-        return {"status": "ok" if redis_ok and qdrant["status"] == "ok" and ollama_ready and asr_ready else "degraded",
+        return {"version": app.version, "chat_intent_budget_seconds": getattr(classifier, "interactive_timeout", None),
+                "status": "ok" if redis_ok and qdrant["status"] == "ok" and ollama_ready and asr_ready else "degraded",
                 "qdrant": qdrant, "redis": redis_ok, "ollama_model": settings.OLLAMA_MODEL,
                 "ollama_model_ready": ollama_ready, "asr_configured": app.state.asr is not None,
                 "asr_model_ready": asr_ready,

@@ -80,13 +80,13 @@ OBSERVATION_ALIASES = {
         "inconnu": ("je ne sais pas son age", "لا أعرف عمره", "ما عارفش العمر"),
     },
     "consciousness": {
-        "oui": ("il repond", "elle repond", "oui il repond", "oui elle repond", "il me repond", "elle me repond", "يستجيب", "نعم يستجيب", "كيجاوب", "آه كيجاوب"),
+        "oui": ("il repond", "elle repond", "oui il repond", "oui elle repond", "il me repond", "elle me repond", "il repond a mes questions", "elle repond a mes questions", "oui il me repond", "oui elle me repond", "يستجيب", "نعم يستجيب", "كيجاوب", "آه كيجاوب"),
         "non": ("il ne repond pas", "elle ne repond pas", "non il ne repond pas", "non elle ne repond pas", "لا يستجيب", "ما كيجاوبش"),
         "inconnu": ("je ne sais pas", "je ne suis pas sur", "je ne suis pas sure", "لا أعرف", "ما عارفش"),
     },
     "breathing_normal": {
         "oui": ("il respire normalement", "elle respire normalement", "oui il respire normalement", "oui elle respire normalement", "يتنفس بشكل طبيعي", "كيتنفس عادي"),
-        "non": ("il ne respire pas", "elle ne respire pas", "il ne respire pas normalement", "elle ne respire pas normalement", "لا يتنفس", "ما كيتنفسش", "ما كيتنفسش عادي"),
+        "non": ("il ne respire pas", "elle ne respire pas", "il ne respire pas normalement", "elle ne respire pas normalement", "non il ne respire pas normalement", "non elle ne respire pas normalement", "لا يتنفس", "ما كيتنفسش", "ما كيتنفسش عادي"),
         "inconnu": ("je ne sais pas", "je ne suis pas sur", "je ne suis pas sure", "لا أعرف", "ما عارفش"),
     },
 }
@@ -100,4 +100,11 @@ UNCLEAR_ANSWER = {
     "fr": "Je n’ai pas pu interpréter cette réponse avec certitude. Je ne vais pas deviner. ",
     "ar": "لم أفهم الإجابة بشكل مؤكد. لن أخمّن. ",
     "darija": "ما فهمتش الجواب بالضبط. ما غاديش نخمن. ",
+}
+
+
+CLASSIFICATION_FALLBACK = {
+    "fr": "Je ne peux pas identifier la situation avec certitude pour le moment. Choisissez le cas correspondant ci-dessous ou décrivez-le autrement. N’attendez pas mon analyse pour appeler les secours.",
+    "ar": "لم أتمكن من تحديد الحالة بشكل مؤكد الآن. اختر الحالة المناسبة أدناه أو صفها بكلمات أخرى. لا تنتظر التحليل للاتصال بالطوارئ.",
+    "darija": "ما قدرتش نحدد الحالة بالضبط دابا. اختار الحالة اللي كتشوف لتحت ولا وصفها بكلام آخر. ما تسناش التحليل باش تعيط للإسعاف.",
 }

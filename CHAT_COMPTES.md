@@ -1,6 +1,8 @@
-# MedAI 2.1 — Conversation et comptes facultatifs
+# MedAI — Conversation et comptes facultatifs
 
 ## Mise à jour (Windows, branche feature/qdrant)
+
+Pour la version 2.2, utiliser la procédure de [CHAT_RAPIDE.md](CHAT_RAPIDE.md).
 
 Si les modèles et les trois PDF sont déjà indexés, il ne faut **ni** relancer
 le script d'installation complet, ni télécharger BGE-M3, Qwen ou Whisper.
@@ -46,7 +48,7 @@ indépendamment de l'état du compte.
 
 ### Mode compte
 
-1. Ouvrir **Mon compte**, choisir **Créer un compte** (adresse e-mail et mot
+1. Depuis l’accueil, choisir **Créer un compte** (adresse e-mail et mot
    de passe d'au moins 12 caractères) ou **Se connecter**.
 2. Avant d'envoyer le premier message, cocher explicitement **Conserver
    cette conversation dans mon historique** si souhaité.

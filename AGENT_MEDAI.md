@@ -201,7 +201,7 @@ sauvegarde Redis active. En mode invité, le texte libre n'est pas conservé com
 le bilan ne contient que les observations explicitement déclarées et les
 étapes confirmées (ce n'est pas une preuve d'exécution des gestes).
 Le navigateur ne sauvegarde pas les jetons de session active, le GPS ni les messages en stockage durable ; le jeton du compte est un cookie HttpOnly limité dans le temps.
-le service worker met en cache uniquement l'interface statique.
+depuis MedAI 2.2, l'ancien service worker est retiré pour empêcher l'affichage d’une interface obsolète.
 
 L'API ne journalise pas les corps ni les chemins de session ; le rate limit
 Redis utilise un hash d'adresse temporaire, pas une anonymisation officielle.
@@ -210,7 +210,7 @@ une anonymisation Presidio complète. PostgreSQL est conservé ; les compteurs
 journaliers agrégés sont optionnels : après démarrage, exécuter
 `docker compose exec api python -m app.services.metrics` puis activer
 `METRICS_ENABLED=true` et recréer l'API. Rétention des compteurs 30 jours.
-Le compte facultatif de MedAI 2.1 permet désormais l'archivage consentant des échanges non cliniques dans PostgreSQL. Ces échanges peuvent néanmoins contenir des informations médicales sensibles : voir [CHAT_COMPTES.md](CHAT_COMPTES.md) pour les limites de confidentialité et les endpoints. Sans consentement, aucun dialogue durable n'est créé.
+Le compte facultatif de MedAI permet désormais l'archivage consentant des échanges non cliniques dans PostgreSQL. Ces échanges peuvent néanmoins contenir des informations médicales sensibles : voir [CHAT_COMPTES.md](CHAT_COMPTES.md) pour les limites de confidentialité et les endpoints. Sans consentement, aucun dialogue durable n'est créé.
 
 **Attention sécurité Git :** le .env est déjà suivi dans l'historique du dépôt.
 Ne pas y partager de secrets supplémentaires. Sauvegarder localement,
@@ -242,6 +242,8 @@ réussi. Le moteur Docker du poste Windows, le serveur Qdrant TCP, la
 transcription réelle, le modèle Ollama 14B, PostgreSQL et Redis réels
 n'ont pas été lancés dans cet environnement de test. Réaliser le script de
 vérification sur le poste pilote.
+
+Voir [CHAT_RAPIDE.md](CHAT_RAPIDE.md) pour le budget d'inférence interactif de quatre secondes et le test sur le poste Windows.
 
 REST plutôt que WebSocket pour le prototype ; sécurité et qualité clinique
 avant déploiement réel. Les fiches ne seront pas activées avant approbation.

@@ -49,12 +49,10 @@ try {
         $Bilan = Invoke-RestMethod "$Base/sessions/$($Session.session_id)/bilan" -Headers $Headers
         if ($Bilan.victim -ne "adulte" -or $Bilan.consciousness_reported -ne "oui" -or $Bilan.breathing_normal_reported -ne "oui") { throw "Bilan conversationnel non mis a jour." }
         if ($AvecModeles) {
-            # Aucun mot declencheur de regle : verifie le chemin zero-shot.
-            $Body = @{kind="text";value="Simulation technique sans situation decrite";revision=$Result.revision} | ConvertTo-Json
-            $Result = Invoke-RestMethod "$Base/sessions/$($Session.session_id)/messages" -Headers $Headers -Method Post -ContentType "application/json" -Body $Body
-            if ($Result.classification -ne "ollama" -or $null -ne $Result.protocol) {
-                throw "Le moteur Ollama n'a pas fourni de classification structuree."
-            }
+            # Le diagnostic moteur peut attendre plus longtemps que le dialogue d'urgence.
+            # Le chatbot utilise un budget court et retombe toujours sur une question fixe.
+            docker compose exec -T api python -m app.diagnostics check-ollama
+            Check-Exit
             Write-Host "Inference Ollama locale : OK."
         }
         Write-Host "Test API reel : classification, 3 reponses successives et bilan sans guidage automatique OK."

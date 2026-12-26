@@ -140,9 +140,23 @@ def check_accounts_db(engine=None) -> None:
     print(json.dumps({"accounts": "ok", "history": "ok", "owner_isolation": "ok", "test_data_removed": True}), flush=True)
 
 
+def check_ollama() -> None:
+    """Sonde du moteur complet, distincte du délai court du chatbot."""
+    from app.config import settings
+    from app.services.classifier import Classifier
+    classifier = Classifier(settings.OLLAMA_BASE_URL, settings.OLLAMA_MODEL,
+                            settings.OLLAMA_TIMEOUT_SECONDS, settings.CHAT_INTENT_TIMEOUT_SECONDS)
+    before = time.perf_counter()
+    _, method = classifier.classify("Simulation technique sans situation decrite")
+    if method != "ollama":
+        raise RuntimeError("Ollama n'a pas fourni de classification structurée : " + method)
+    print(json.dumps({"ollama": "ok", "diagnostic_ms": round((time.perf_counter()-before)*1000),
+                      "chat_intent_budget_seconds": classifier.interactive_timeout}), flush=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("wait-qdrant", "check-bge", "install-whisper", "check-audio-decoder", "check-asr", "check-accounts-db"))
+    parser.add_argument("command", choices=("wait-qdrant", "check-bge", "install-whisper", "check-audio-decoder", "check-asr", "check-accounts-db", "check-ollama"))
     args = parser.parse_args()
     if args.command == "wait-qdrant":
         wait_qdrant(os.getenv("QDRANT_URL", "http://qdrant-rag:6333"))
@@ -156,6 +170,8 @@ def main() -> None:
         check_asr()
     elif args.command == "check-accounts-db":
         check_accounts_db()
+    elif args.command == "check-ollama":
+        check_ollama()
 
 
 if __name__ == "__main__":

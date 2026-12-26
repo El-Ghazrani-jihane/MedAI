@@ -1,4 +1,5 @@
 from uuid import uuid4, UUID
+from time import perf_counter
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Header, Request
 from app.schemas.agent import StartSession, Turn, SessionState, Position, Observations
 from app.agent.graph import now, public_view, reset_guidance
@@ -94,6 +95,7 @@ def get(session_id: str, request: Request, token: str = Depends(access)):
 
 @router.post("/sessions/{session_id}/messages")
 def message(session_id: str, body: Turn, request: Request, tasks: BackgroundTasks, token: str = Depends(access)):
+    started = perf_counter()
     s = session(request, session_id, token)
     check_revision(s, body.revision)
     if body.kind == "scenario" and body.value not in SCENARIOS:
@@ -113,6 +115,7 @@ def message(session_id: str, body: Turn, request: Request, tasks: BackgroundTask
                 clinical=body.kind == "answer" or (body.kind == "repeat" and s.mode == "guidance"))
         except Exception:
             view["history_saved"] = False
+    view["response_ms"] = round((perf_counter() - started) * 1000)
     return view
 
 @router.post("/sessions/{session_id}/position")

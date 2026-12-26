@@ -6,6 +6,8 @@
         reverse_proxy api:8000
     }
     handle {
+        # Always revalidate the HTML/shell after rebuilding the container.
+        header Cache-Control "no-store"
         root * /srv
         try_files {path} /index.html
         file_server

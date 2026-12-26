@@ -6,7 +6,7 @@ from langgraph.graph import StateGraph, START, END
 from app.schemas.agent import SessionState, Turn
 from app.guardrails.protocols import Protocol, digest
 from app.services.classifier import SCENARIOS, normalized
-from app.templates.messages import MESSAGES, EMERGENCY, LABELS, QUESTIONS, OBS_LABELS, SUGGESTED, OBS_NOTICE, REPORT_PREFIX, CONFIRMATION, OBSERVATION_ALIASES, CHAT_INTRO, UNCLEAR_ANSWER
+from app.templates.messages import MESSAGES, EMERGENCY, LABELS, QUESTIONS, OBS_LABELS, SUGGESTED, OBS_NOTICE, REPORT_PREFIX, CONFIRMATION, OBSERVATION_ALIASES, CHAT_INTRO, UNCLEAR_ANSWER, CLASSIFICATION_FALLBACK
 
 def now():
     return datetime.now(timezone.utc).isoformat()
@@ -78,6 +78,8 @@ def public_view(s: SessionState, protocol: Protocol | None = None):
         message = "\n".join(lines + ["", MESSAGES[s.language]["blocked"]])
     elif s.mode == "clarify" and s.scenario and not s.scenario_confirmed:
         message = SUGGESTED[s.language].format(scenario=LABELS[s.language][SCENARIOS.index(s.scenario)])
+    elif s.mode == "clarify" and s.classification in ("timeout", "busy", "unavailable"):
+        message = CLASSIFICATION_FALLBACK[s.language]
     if s.mode in ("clarify", "welcome") and s.reported_fields:
         lines = [REPORT_PREFIX[s.language]] + [
             QUESTIONS[s.language][key] + " " + OBS_LABELS[s.language][getattr(s,key)]
@@ -118,9 +120,9 @@ def build_graph(classifier, registry):
                     s.scenario = None
                     return {"session": s, "route": "report"}
             if s.mode != "guidance" and text_key(t.value) in {
-                "bonjour", "salut", "salam", "سلام", "مرحبا", "bonjour medai", "merci", "شكرا", "شكرا بزاف",
+                "bonjour", "salut", "salam", "سلام", "مرحبا", "bonjour medai", "merci", "شكرا", "شكرا بزاف", "qui es tu", "c est quoi medai", "comment utiliser medai", "comment ca marche", "bonjour j ai besoin d aide",
                 "bilan", "resume", "donne moi le bilan", "quel est le bilan",
-                "que dois je faire", "que faire", "que puis je faire", "et maintenant", "aide moi", "ساعدني", "شنو ندير", "ملخص الحالة",
+                "que dois je faire", "que faire", "que puis je faire", "et maintenant", "aide moi", "aidez moi", "j ai besoin d aide", "aide", "ساعدني", "شنو ندير", "ملخص الحالة",
             }:
                 return {"session": s, "route": "report"}
             question = observation_question(s)
@@ -144,7 +146,9 @@ def build_graph(classifier, registry):
 
     def classify(state):
         s = state["session"]
-        scenario, method = classifier.classify(state["turn"].value)
+        # Les doubles de test et l'ancien protocole d'évaluation restent compatibles.
+        understand = getattr(classifier, "classify_interactive", classifier.classify)
+        scenario, method = understand(state["turn"].value)
         # Pendant le bilan sans protocole actif, une réponse incomprise ne doit
         # pas effacer le dialogue. Un nouveau scénario reste à confirmer.
         if observation_question(s) and (scenario not in SCENARIOS or scenario == s.scenario):

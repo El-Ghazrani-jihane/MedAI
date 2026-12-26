@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     METRICS_ENABLED: bool = False
     SESSION_TTL_SECONDS: int = 1800
     OLLAMA_TIMEOUT_SECONDS: float = 20.0
+    CHAT_INTENT_TIMEOUT_SECONDS: float = 4.0
     APPROVED_PROTOCOL_DIR: str = "/data/fiches/approuvees"
     TRUSTED_REVIEWERS_FILE: str = "/data/config/trusted_reviewers.json"
     APPROVED_AUDIO_DIR: str = "/data/audio/approuves"

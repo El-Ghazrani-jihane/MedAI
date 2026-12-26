@@ -68,3 +68,19 @@
 .welcome .landing-composer textarea{border:0;background:transparent;min-height:95px;outline:none}
 .welcome .landing-composer .primary{width:auto;font-size:14px}
 @media(max-width:590px){.shell header{flex-wrap:wrap;gap:8px}.account-toggle{font-size:12px;min-height:38px;padding:7px 10px}.shell header .language{margin-inline-start:auto}.account-toggle{margin-inline-start:0}.welcome .landing-composer .secondary{font-size:12px;padding:8px}}
+
+/* Clear entry points from the first screen, independent of emergency access. */
+.account-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.account-nav .account-toggle{margin:0;min-height:42px;padding:10px 14px}
+.account-description{font-size:14px;line-height:1.6;color:#42645a;margin-top:12px}
+.welcome-top{display:flex;justify-content:space-between;gap:18px;align-items:flex-start}
+.welcome-top h2{margin-bottom:8px;font-size:21px}
+.connected-account{display:flex;flex-direction:column;max-width:42%;border:1px solid #c8ded6;background:#edf5f0;padding:9px 12px;border-radius:12px;font-size:13px;overflow-wrap:anywhere}
+.connected-account small{color:#52706a}
+.account-entry{margin-top:20px;border-top:1px solid #dce5e1;padding-top:16px;display:flex;justify-content:space-between;gap:16px;align-items:center}
+.account-entry strong{font-size:14px}
+.account-entry p{font-size:13px;color:#52706a;margin-top:4px}
+.account-entry-actions{display:flex;gap:8px;flex-shrink:0;flex-wrap:wrap}
+.account-entry-actions .secondary{font-size:13px;min-height:39px;padding:8px 13px}
+.response-time{display:block;margin-top:4px;color:#607875;font-size:10px}
+@media(max-width:590px){.account-nav{width:100%;display:grid;grid-template-columns:1fr 1fr}.account-nav:has(>button:only-child){display:flex;justify-content:end}.account-nav .account-toggle{width:100%;min-height:42px}.account-entry,.welcome-top{flex-direction:column;align-items:stretch}.connected-account{max-width:none}.account-entry-actions{display:grid;grid-template-columns:1fr 1fr}.account-entry-actions button{width:100%}}

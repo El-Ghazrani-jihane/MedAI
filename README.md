@@ -27,6 +27,10 @@ Le système repose sur une architecture déterministe et sécurisée (Guardrails
 ## Sprint 2 — Qdrant
 Voir [QDRANT_SPRINT2.md](QDRANT_SPRINT2.md) pour la procédure locale d’ingestion et de recherche hybride.
 
+## MedAI 2.2 — accès compte et latence
+
+Voir [CHAT_RAPIDE.md](CHAT_RAPIDE.md) pour la mise à jour ciblée sans réindexation, les accès visibles et les réglages du moteur local.
+
 ## Agent LangGraph — prototype académique
 
 Voir [AGENT_MEDAI.md](AGENT_MEDAI.md) pour les commandes de démarrage, l'architecture, les tests, l'intégration Qdrant/Ollama, le mode dégradé et la procédure de revue par expert. **Le projet ne contient aucune fiche clinique approuvée et n'est pas destiné à un usage réel en situation d'urgence.**
