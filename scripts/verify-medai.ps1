@@ -1,4 +1,4 @@
-param([switch]$AvecEmbeddings)
+param([switch]$AvecEmbeddings,[switch]$AvecModeles)
 $ErrorActionPreference = "Stop"
 Push-Location (Split-Path -Parent $PSScriptRoot)
 function Check-Exit {
@@ -18,16 +18,46 @@ try {
         Check-Exit
     }
     $Base = "http://localhost:5173/v1"
-    Invoke-RestMethod "$Base/health" | ConvertTo-Json -Depth 6
+    $Health = Invoke-RestMethod "$Base/health"
+    $Health | ConvertTo-Json -Depth 6
+    if ($Health.qdrant.status -ne "ok") { throw "Qdrant non disponible depuis FastAPI." }
     $Session = Invoke-RestMethod "$Base/sessions" -Method Post -ContentType "application/json" -Body '{"language":"fr"}'
     $Headers = @{Authorization = "Bearer " + $Session.token}
     try {
         $Body = @{kind="text";value="Simulation : arret cardiaque";revision=$Session.revision} | ConvertTo-Json
         $Result = Invoke-RestMethod "$Base/sessions/$($Session.session_id)/messages" -Headers $Headers -Method Post -ContentType "application/json" -Body $Body
         if ($Result.scenario_confirmed -or $null -ne $Result.protocol -or $Result.mode -ne "clarify") { throw "Le classifieur ne doit jamais ouvrir de fiche automatiquement." }
-        Write-Host "Test API reel : suggestion sans guidage automatique OK."
+        if ($Result.scenario -ne "arret_cardiaque") { throw "Scenario attendu non reconnu." }
+        $Body = @{kind="scenario";value="arret_cardiaque";revision=$Result.revision} | ConvertTo-Json
+        $Result = Invoke-RestMethod "$Base/sessions/$($Session.session_id)/messages" -Headers $Headers -Method Post -ContentType "application/json" -Body $Body
+        if ($null -ne $Result.protocol) { throw "Un bilan sans groupe de victime ne doit pas ouvrir une fiche." }
+        foreach ($value in @("adulte","oui","oui")) {
+            $Body = @{kind="text";value=$value;revision=$Result.revision} | ConvertTo-Json
+            $Result = Invoke-RestMethod "$Base/sessions/$($Session.session_id)/messages" -Headers $Headers -Method Post -ContentType "application/json" -Body $Body
+            if ($null -ne $Result.protocol) { throw "Le texte ne doit jamais ouvrir de fiche." }
+        }
+        $Bilan = Invoke-RestMethod "$Base/sessions/$($Session.session_id)/bilan" -Headers $Headers
+        if ($Bilan.victim -ne "adulte" -or $Bilan.consciousness_reported -ne "oui" -or $Bilan.breathing_normal_reported -ne "oui") { throw "Bilan conversationnel non mis a jour." }
+        if ($AvecModeles) {
+            # Aucun mot declencheur de regle : verifie le chemin zero-shot.
+            $Body = @{kind="text";value="Simulation technique sans situation decrite";revision=$Result.revision} | ConvertTo-Json
+            $Result = Invoke-RestMethod "$Base/sessions/$($Session.session_id)/messages" -Headers $Headers -Method Post -ContentType "application/json" -Body $Body
+            if ($Result.classification -ne "ollama" -or $null -ne $Result.protocol) {
+                throw "Le moteur Ollama n'a pas fourni de classification structuree."
+            }
+            Write-Host "Inference Ollama locale : OK."
+        }
+        Write-Host "Test API reel : classification, 3 reponses successives et bilan sans guidage automatique OK."
     } finally {
         Invoke-RestMethod "$Base/sessions/$($Session.session_id)" -Headers $Headers -Method Delete | Out-Null
+    }
+    if ($AvecModeles) {
+        if (!$Health.ollama_model_ready -or !$Health.asr_model_ready) { throw "Modeles locaux non prets." }
+        # Fichier WAV synthetique (silence) : charge Whisper et teste le chemin audio,
+        # sans microphone ni donnee de personne. Ce n'est pas une mesure de precision ASR.
+        docker compose exec -T api python -c "import io,wave; from app.services.asr import LocalASR; from app.config import settings; b=io.BytesIO(); w=wave.open(b,'wb'); w.setparams((1,2,16000,0,'NONE','not compressed')); w.writeframes(bytes(32000)); w.close(); print(LocalASR(settings.ASR_MODEL_PATH).transcribe(b.getvalue()))"
+        Check-Exit
+        Write-Host "Chargement et chemin audio Whisper local : OK."
     }
     Write-Host "Verification technique terminee. Ne constitue pas une validation clinique."
 } finally { Pop-Location }

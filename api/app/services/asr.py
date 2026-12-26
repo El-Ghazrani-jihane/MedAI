@@ -9,6 +9,14 @@ class LocalASR:
         self.model = None
         self.lock = Lock()
 
+    def ready(self):
+        from importlib.util import find_spec
+        required = ("model.bin", "config.json", "tokenizer.json")
+        return find_spec("faster_whisper") is not None and all(
+            (self.model_path / name).is_file() and (self.model_path / name).stat().st_size > 0
+            for name in required
+        )
+
     def transcribe(self, audio: bytes):
         if not self.model_path.is_dir():
             raise RuntimeError("Modèle Whisper local absent")

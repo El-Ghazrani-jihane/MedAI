@@ -31,7 +31,7 @@ class Settings(BaseSettings):
 
     # Ollama
     OLLAMA_BASE_URL: str = "http://ollama:11434"
-    OLLAMA_MODEL: str = "qwen2.5:14b"
+    OLLAMA_MODEL: str = "qwen2.5:3b"
 
     # Application
     APP_NAME: str = "MedAI"
@@ -41,7 +41,7 @@ class Settings(BaseSettings):
 
     METRICS_ENABLED: bool = False
     SESSION_TTL_SECONDS: int = 1800
-    OLLAMA_TIMEOUT_SECONDS: float = 4.0
+    OLLAMA_TIMEOUT_SECONDS: float = 20.0
     APPROVED_PROTOCOL_DIR: str = "/data/fiches/approuvees"
     TRUSTED_REVIEWERS_FILE: str = "/data/config/trusted_reviewers.json"
     APPROVED_AUDIO_DIR: str = "/data/audio/approuves"

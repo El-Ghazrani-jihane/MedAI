@@ -29,3 +29,41 @@ Voir [QDRANT_SPRINT2.md](QDRANT_SPRINT2.md) pour la procédure locale d’ingest
 ## Agent LangGraph — prototype académique
 
 Voir [AGENT_MEDAI.md](AGENT_MEDAI.md) pour les commandes de démarrage, l'architecture, les tests, l'intégration Qdrant/Ollama, le mode dégradé et la procédure de revue par expert. **Le projet ne contient aucune fiche clinique approuvée et n'est pas destiné à un usage réel en situation d'urgence.**
+
+## Mise en service locale complète (Windows)
+
+Après mise à jour de la branche `feature/qdrant`, depuis la racine du projet
+(avec Docker Desktop démarré et le fichier `.env` local existant) :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\setup-medai.ps1
+```
+
+Le script initialise et enrichit Qdrant sans recalculer les vecteurs existants,
+installe les modèles locaux Qwen2.5 3B et Whisper small, reconstruit les services,
+vérifie/remplace la source IFRC si nécessaire, indexe uniquement les nouveaux
+blocs, prépare les dossiers de revue et exécute les tests. Le téléchargement et
+la vectorisation du nouveau PDF IFRC peuvent prendre longtemps sur CPU. Le
+script est relançable et ne supprime aucun volume. Il modifie uniquement les
+quatre paramètres locaux `OLLAMA_MODEL`, `OLLAMA_TIMEOUT_SECONDS`,
+`WITH_ASR` et `ASR_ENABLED` dans le fichier `.env`.
+Pour une mise à jour rapide de l'interface et du catalogue sans téléchargement :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\setup-medai.ps1 -SkipIFRC -SkipModels
+```
+
+- Chat : http://localhost:5173
+- Santé technique : http://localhost:5173/v1/health
+- Qdrant : http://localhost:6333/dashboard
+- Audit documentaire : `data/knowledge/audit.json`
+
+Le dialogue conserve les bulles dans la mémoire de l'onglet jusqu'à fermeture
+de la session ou rechargement de la page. Les réponses structurées du bilan
+sont conservées temporairement dans Redis (TTL 30 min). En français, arabe et
+darija, le classifieur propose une situation, l'utilisateur la confirme, puis
+le graphe recueille les observations déclarées quand aucune fiche applicable
+n'est active. Il n'utilise jamais le modèle pour produire des gestes médicaux.
+La synthèse de fin est déterministe. Les anciens gestes, lorsqu'une fiche
+signée existe, sont repliés dans l'historique et ne sont pas des consignes
+actuelles. Aucune certification clinique n'est fournie par l'installation.

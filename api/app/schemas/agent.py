@@ -58,6 +58,7 @@ class SessionState(StrictModel):
     consciousness: Answer = "inconnu"
     breathing_normal: Answer = "inconnu"
     circumstances: str = ""
+    reported_fields: list[Literal["victim", "consciousness", "breathing_normal"]] = Field(default_factory=list, max_length=3)
     location: dict | None = None
     call_confirmed: bool = False
     called_at: str | None = None

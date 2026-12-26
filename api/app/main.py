@@ -93,19 +93,28 @@ def create_app(*, store=None, classifier=None, registry=None, asr=None, db=None)
 
     @app.get("/v1/health")
     def full_health():
+        qdrant = {"documentary_collection": KNOWLEDGE, "protocol_collection": PROTOCOLS,
+                  "documentary_points": None, "protocol_index_points": None,
+                  "status": "unavailable", "error_type": None}
         try:
-            docs = db.count(KNOWLEDGE, exact=True).count if db.collection_exists(KNOWLEDGE) else None
-            protocols = db.count(PROTOCOLS, exact=True).count if db.collection_exists(PROTOCOLS) else None
-        except Exception:
-            docs = protocols = None
+            names = {c.name for c in db.get_collections().collections}
+            for name, field in ((KNOWLEDGE, "documentary_points"), (PROTOCOLS, "protocol_index_points")):
+                if name in names:
+                    qdrant[field] = db.count(name, exact=True).count
+            qdrant["status"] = "ok" if {KNOWLEDGE, PROTOCOLS} <= names else "missing_collections"
+        except Exception as exc:
+            # Uniquement le type d'erreur : pas d'URL avec secret, ni de contenu.
+            qdrant["error_type"] = type(exc).__name__
         try:
             redis_ok = bool(store.redis.ping()) if isinstance(store, RedisStore) else False
         except Exception:
             redis_ok = False
-        return {"status": "ok" if redis_ok and docs is not None and protocols is not None else "degraded",
-                "qdrant": {"documentary_points": docs, "protocol_index_points": protocols},
-                "redis": redis_ok, "ollama_model_ready": classifier.ready() if hasattr(classifier, "ready") else False,
-                "asr_configured": app.state.asr is not None,
+        ollama_ready = classifier.ready() if hasattr(classifier, "ready") else False
+        asr_ready = bool(app.state.asr and getattr(app.state.asr, "ready", lambda: False)())
+        return {"status": "ok" if redis_ok and qdrant["status"] == "ok" and ollama_ready and asr_ready else "degraded",
+                "qdrant": qdrant, "redis": redis_ok, "ollama_model": settings.OLLAMA_MODEL,
+                "ollama_model_ready": ollama_ready, "asr_configured": app.state.asr is not None,
+                "asr_model_ready": asr_ready,
                 "clinical_readiness": "not_certified", "note": "Les points Qdrant ne constituent pas une validation clinique."}
     return app
 

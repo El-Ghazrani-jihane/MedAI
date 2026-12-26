@@ -5,8 +5,8 @@ from typing import TypedDict
 from langgraph.graph import StateGraph, START, END
 from app.schemas.agent import SessionState, Turn
 from app.guardrails.protocols import Protocol, digest
-from app.services.classifier import SCENARIOS, rule_labels
-from app.templates.messages import MESSAGES, EMERGENCY, LABELS
+from app.services.classifier import SCENARIOS, normalized
+from app.templates.messages import MESSAGES, EMERGENCY, LABELS, QUESTIONS, OBS_LABELS, SUGGESTED, OBS_NOTICE, REPORT_PREFIX
 
 def now():
     return datetime.now(timezone.utc).isoformat()
@@ -22,6 +22,26 @@ def reset_guidance(s):
     s.protocol_id = s.protocol_version = s.protocol_digest = s.step_id = None
     s.mode = "clarify"
 
+def observation_question(s: SessionState):
+    if s.mode != "blocked" or not s.scenario_confirmed:
+        return None
+    return next((key for key in ("victim", "consciousness", "breathing_normal")
+                 if key not in s.reported_fields and getattr(s, key) == "inconnu"), None)
+
+def observation_choices(s: SessionState, key: str):
+    values = ("adulte", "enfant", "nourrisson", "inconnu") if key == "victim" else ("oui", "non", "inconnu")
+    return [{"id": value, "label": OBS_LABELS[s.language][value]} for value in values]
+
+def observation_answer(s: SessionState, key: str, text: str):
+    # Réponses courtes et non ambiguës uniquement, jamais une déduction clinique.
+    n = " ".join(normalized(text).split())
+    for choice in observation_choices(s, key):
+        value = choice["id"]
+        accepted = {value, *(OBS_LABELS[lang][value] for lang in OBS_LABELS)}
+        if n in {" ".join(normalized(a).split()) for a in accepted}:
+            return value
+    return None
+
 def public_view(s: SessionState, protocol: Protocol | None = None):
     options = [{"id": k, "label": label} for k, label in zip(SCENARIOS, LABELS[s.language])]
     message = MESSAGES[s.language].get(s.mode, MESSAGES[s.language]["blocked"])
@@ -36,9 +56,22 @@ def public_view(s: SessionState, protocol: Protocol | None = None):
                "has_audio": s.language in step.audio, "metronome_bpm": step.metronome_bpm}
     elif s.mode == "guidance":
         message = MESSAGES[s.language]["blocked"]
+    question = observation_question(s)
+    if question:
+        message = OBS_NOTICE[s.language] + QUESTIONS[s.language][question]
+    elif s.mode == "blocked" and s.scenario_confirmed:
+        # Synthèse déterministe des réponses déclarées, pas de diagnostic.
+        lines = [REPORT_PREFIX[s.language]]
+        for key in ("victim", "consciousness", "breathing_normal"):
+            lines.append(QUESTIONS[s.language][key] + " " + OBS_LABELS[s.language][getattr(s, key)])
+        message = "\n".join(lines + ["", MESSAGES[s.language]["blocked"]])
+    elif s.mode == "clarify" and s.scenario and not s.scenario_confirmed:
+        message = SUGGESTED[s.language].format(scenario=LABELS[s.language][SCENARIOS.index(s.scenario)])
     return {"session_id": s.id, "revision": s.revision, "language": s.language,
             "mode": s.mode if s.mode != "guidance" or ref else "blocked",
             "message": message, "choices": choices, "protocol": ref,
+            "observation_question": question, "observation_options": observation_choices(s, question) if question else [],
+            "observations": {"victim": s.victim, "consciousness": s.consciousness, "breathing_normal": s.breathing_normal, "circumstances": s.circumstances},
             "scenario": s.scenario, "scenario_confirmed": s.scenario_confirmed,
             "classification": s.classification, "scenario_options": options,
             "emergency": [{"number": item["number"], "label": item["labels"][s.language]} for item in EMERGENCY],
@@ -58,6 +91,13 @@ def build_graph(classifier, registry):
             # "repeat" is an explicit fixed command only.
             if t.value.casefold().strip() in ("répète", "repete", "repeat", "أعد", "عاود"):
                 return {"session": s, "route": "resolve"}
+            question = observation_question(s)
+            answer = observation_answer(s, question, t.value) if question else None
+            if answer is not None:
+                setattr(s, question, answer)
+                s.reported_fields.append(question)
+                # Le bilan peut progresser, mais une fiche exige une nouvelle sélection explicite.
+                return {"session": s, "route": "report"}
             reset_guidance(s)
             s.scenario_confirmed = False
             return {"session": s, "route": "classify"}
@@ -124,7 +164,7 @@ def build_graph(classifier, registry):
     graph.add_node("resolve", resolve)
     graph.add_node("render", render)
     graph.add_edge(START, "route")
-    graph.add_conditional_edges("route", lambda state: state["route"], {"classify": "classify", "resolve": "resolve"})
+    graph.add_conditional_edges("route", lambda state: state["route"], {"classify": "classify", "resolve": "resolve", "report": "render"})
     graph.add_edge("classify", "render")
     graph.add_edge("resolve", "render")
     graph.add_edge("render", END)

@@ -98,6 +98,52 @@ class AgentTests(unittest.TestCase):
         self.assertNotIn("TEXTE DOCUMENTAIRE", self.s["message"])
         self.assertIsNone(self.s["protocol"])
 
+    def test_conversation_collects_bilan_without_clinical_guidance(self):
+        for language, replies in [
+            ("fr", ["Adulte", "Oui", "Non"]),
+            ("ar", ["بالغ", "نعم", "لا"]),
+            ("darija", ["كبير", "آه", "لا"]),
+        ]:
+            with self.subTest(language=language):
+                self.s = self.client.post("/v1/sessions", json={"language": language}).json()
+                self.path = "/v1/sessions/" + self.s["session_id"]
+                self.headers = {"Authorization": "Bearer " + self.s["token"]}
+                self.turn("text", "Simulation")
+                self.assertFalse(self.s["scenario_confirmed"])
+                self.assertIn("arret_cardiaque", [o["id"] for o in self.s["scenario_options"]])
+                self.turn("scenario", "arret_cardiaque")
+                for field, reply in zip(("victim", "consciousness", "breathing_normal"), replies):
+                    self.assertEqual(self.s["observation_question"], field)
+                    self.assertTrue(self.s["observation_options"])
+                    self.assertEqual(self.turn("text", reply).status_code, 200)
+                    self.assertIsNone(self.s["protocol"])
+                self.assertIsNone(self.s["observation_question"])
+                self.assertEqual(self.s["mode"], "blocked")
+                b = self.client.get(self.path + "/bilan", headers=self.headers).json()
+                self.assertEqual((b["victim"], b["consciousness_reported"], b["breathing_normal_reported"]),
+                                 ("adulte", "oui", "non"))
+                self.assertEqual(b["confirmed_steps"], [])
+
+    def test_ambiguous_answer_never_becomes_observation(self):
+        self.turn("text", "Simulation")
+        self.turn("scenario", "arret_cardiaque")
+        self.assertEqual(self.s["observation_question"], "victim")
+        self.turn("text", "Je ne sais pas, peut-être enfant ou adulte")
+        self.assertEqual(self.s["victim"], "inconnu")
+        self.assertFalse(self.s["scenario_confirmed"])
+        self.assertIsNone(self.s["protocol"])
+
+    def test_qdrant_health_distinguishes_empty_and_missing(self):
+        health = self.client.get("/v1/health").json()
+        self.assertEqual(health["qdrant"]["status"], "ok")
+        self.assertEqual(health["qdrant"]["documentary_points"], 1)
+        self.assertEqual(health["qdrant"]["protocol_index_points"], 0)
+        self.db.delete_collection(q.PROTOCOLS)
+        health = self.client.get("/v1/health").json()
+        self.assertEqual(health["qdrant"]["status"], "missing_collections")
+        self.assertEqual(health["qdrant"]["documentary_points"], 1)
+        self.assertIsNone(health["qdrant"]["protocol_index_points"])
+
     def test_signed_protocol_exact_selection_and_confirmation(self):
         p = self.fixture()
         path = self.write(p)

@@ -35,3 +35,33 @@ LABELS = {
     "ar": ["توقف القلب", "اختناق", "نزيف", "حروق", "فقدان الوعي", "سكتة دماغية"],
     "darija": ["القلب وقف", "شرق", "الدم بزاف", "تحرق", "ما واعيش", "جلطة"],
 }
+
+# Questions de recueil du bilan, jamais des gestes ni un diagnostic.
+QUESTIONS = {
+    "fr": {"victim": "La personne est-elle adulte, enfant ou nourrisson ?",
+           "consciousness": "La personne répond-elle ?",
+           "breathing_normal": "La personne respire-t-elle normalement ?"},
+    "ar": {"victim": "هل المصاب بالغ أم طفل أم رضيع؟",
+           "consciousness": "هل يستجيب المصاب؟",
+           "breathing_normal": "هل يتنفس المصاب بشكل طبيعي؟"},
+    "darija": {"victim": "واش المصاب كبير ولا طفل ولا رضيع؟",
+               "consciousness": "واش المصاب كيجاوب؟",
+               "breathing_normal": "واش المصاب كيتنفس عادي؟"},
+}
+OBS_LABELS = {
+    "fr": {"adulte": "Adulte", "enfant": "Enfant", "nourrisson": "Nourrisson", "oui": "Oui", "non": "Non", "inconnu": "Je ne sais pas"},
+    "ar": {"adulte": "بالغ", "enfant": "طفل", "nourrisson": "رضيع", "oui": "نعم", "non": "لا", "inconnu": "لا أعرف"},
+    "darija": {"adulte": "كبير", "enfant": "طفل", "nourrisson": "رضيع", "oui": "آه", "non": "لا", "inconnu": "ما عارفش"},
+}
+SUGGESTED = {
+    "fr": "Situation possible : {scenario}. Confirmez le scénario avec le bouton correspondant. Ce n’est pas un diagnostic.",
+    "ar": "الحالة المحتملة: {scenario}. أكّد اختيار الحالة بالزر المناسب. هذا ليس تشخيصًا.",
+    "darija": "الحالة المحتملة: {scenario}. أكد الحالة بالزر المناسب. هاد الشي ماشي تشخيص.",
+}
+OBS_NOTICE = {
+    "fr": "Aucun guidage clinique n’est actif. Pour préparer votre bilan aux secours : ",
+    "ar": "لا توجد إرشادات طبية مفعّلة. لإعداد ملخص الحالة للطوارئ: ",
+    "darija": "ما كاينش توجيه طبي مفعل. باش نوجدو ملخص الحالة للإسعاف: ",
+}
+
+REPORT_PREFIX = {"fr": "Bilan déclaré pour le régulateur :", "ar": "ملخص المعلومات المبلغ عنها للطوارئ:", "darija": "ملخص المعلومات اللي قلتي للإسعاف:"}

@@ -64,9 +64,14 @@ def audit(db, output: Path) -> dict:
     raw_count = db.count(q.KNOWLEDGE, exact=True).count if all_docs else 0
     clinical_count = db.count(q.PROTOCOLS, exact=True).count if db.collection_exists(q.PROTOCOLS) else None
     sources = {}
+    catalog_current = catalog_outdated = 0
     if all_docs:
         for point in q.document_records(db, q.document_conditions()):
             p = point.payload
+            if p.get("review_catalog") == CATALOG_VERSION:
+                catalog_current += 1
+            else:
+                catalog_outdated += 1
             key = (p.get("issuer", "unknown"), p.get("source_sha256", "unknown"))
             entry = sources.setdefault(key, {"issuer": key[0], "sha256": key[1], "points": 0,
                                              "page_candidates": 0})
@@ -111,6 +116,7 @@ def audit(db, output: Path) -> dict:
               "extraction": [{"source": s.get("source"), "status": s.get("status"), "chunks": s.get("chunks")}
                              for s in manifest.get("sources", [])],
               "knowledge_points": raw_count, "protocol_points": clinical_count,
+              "catalog_current_points": catalog_current, "catalog_outdated_points": catalog_outdated,
               "index_state": index_state, "expected_manifest_points": expected,
               "present_manifest_points": present,
               "missing_manifest_points": expected - present if expected is not None and present is not None else None,
