@@ -18,6 +18,7 @@ services:
       OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-20}
       ASR_ENABLED: ${ASR_ENABLED:-false}
       POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
       REDIS_URL: redis://redis:6379/0
       OLLAMA_BASE_URL: http://ollama:11434
       APPROVED_PROTOCOL_DIR: /data/fiches/approuvees
@@ -31,9 +32,12 @@ services:
       - /tmp
     restart: unless-stopped
     depends_on:
-      - postgres
-      - qdrant
-      - redis
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+      redis:
+        condition: service_started
     networks:
       - medai_network
       - rag_network
@@ -58,8 +62,14 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    ports:
-      - "127.0.0.1:5432:5432"
+    # Aucun port Windows : FastAPI accède à postgres:5432 sur medai_network.
+    # Évite les conflits avec une autre installation PostgreSQL locale.
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:

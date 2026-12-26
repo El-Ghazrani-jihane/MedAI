@@ -83,6 +83,7 @@ try {
     if (!$ready) { throw "Demarrage incomplet. Consultez /v1/health et docker compose logs --tail=50 api ollama qdrant." }
     Wait-Http "http://127.0.0.1:6333/collections" | Out-Null
     Wait-Http "http://127.0.0.1:8000/health" | Out-Null
+    Wait-Http "http://127.0.0.1:8000/health/postgres" | Out-Null
 
     Write-Host "[5/5] Verification de la source IFRC et indexation incrementale"
     if (!$SkipIFRC) {

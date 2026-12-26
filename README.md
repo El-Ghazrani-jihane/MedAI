@@ -96,3 +96,24 @@ PowerShell 5.1. Elle attend explicitement les services locaux avant le test
 conversationnel. Avec `-SkipIFRC`, seuls les modèles et le corpus déjà
 indexé sont préparés ; les téléchargements et builds de modèles peuvent
 être repris en relançant la même commande.
+
+
+### Reprise après un conflit Windows sur le port 5432
+
+PostgreSQL n'est plus publié sur l'hôte Windows : l'API utilise
+`postgres:5432` sur `medai_network` et attend que sa base soit prête.
+Une autre installation PostgreSQL sur le PC peut donc rester en service.
+Le volume `postgres_data` et tous les volumes Qdrant/modèles sont conservés.
+
+Si les téléchargements Qwen et Whisper sont déjà terminés et que le
+démarrage s'est arrêté sur un conflit de publication du port 5432, il
+suffit de mettre à jour le dépôt puis de reprendre avec les images déjà construites, sans retéléchargement :
+
+```powershell
+docker compose --profile llm up -d --no-build --pull never
+powershell -ExecutionPolicy Bypass -File .\scripts\verify-medai.ps1 -AvecModeles
+```
+
+La vérification inclut désormais la connexion PostgreSQL réelle via
+`http://127.0.0.1:8000/health/postgres`. Ne pas supprimer les volumes ni
+arrêter les autres installations PostgreSQL de Windows.

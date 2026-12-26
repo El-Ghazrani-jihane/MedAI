@@ -19,6 +19,9 @@ try {
     }
     # Les trois chemins doivent etre accessibles depuis Windows.
     Invoke-RestMethod "http://127.0.0.1:8000/health" | Out-Null
+    $Postgres = Invoke-RestMethod "http://127.0.0.1:8000/health/postgres"
+    if ($Postgres.status -ne "OK") { throw "PostgreSQL inaccessible depuis FastAPI." }
+    Write-Host "Connexion interne FastAPI - PostgreSQL : OK."
     $collections = Invoke-RestMethod "http://127.0.0.1:6333/collections"
     if ($collections.status -ne "ok") { throw "Qdrant inaccessible via le proxy local." }
     $Base = "http://127.0.0.1:5173/v1"
