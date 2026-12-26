@@ -12,6 +12,7 @@ class StrictModel(BaseModel):
 
 class StartSession(StrictModel):
     language: Language = "fr"
+    save_history: bool = False
 
 class Turn(StrictModel):
     kind: Literal["text", "scenario", "answer", "repeat", "call_confirm"]
@@ -51,6 +52,7 @@ class SessionState(StrictModel):
     created_at: str
     language: Language
     revision: int = 0
+    history_owner: str | None = None
     scenario: Scenario | None = None
     classification: str = "none"
     scenario_confirmed: bool = False

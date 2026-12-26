@@ -6,7 +6,7 @@ from langgraph.graph import StateGraph, START, END
 from app.schemas.agent import SessionState, Turn
 from app.guardrails.protocols import Protocol, digest
 from app.services.classifier import SCENARIOS, normalized
-from app.templates.messages import MESSAGES, EMERGENCY, LABELS, QUESTIONS, OBS_LABELS, SUGGESTED, OBS_NOTICE, REPORT_PREFIX
+from app.templates.messages import MESSAGES, EMERGENCY, LABELS, QUESTIONS, OBS_LABELS, SUGGESTED, OBS_NOTICE, REPORT_PREFIX, CONFIRMATION, OBSERVATION_ALIASES, CHAT_INTRO, UNCLEAR_ANSWER
 
 def now():
     return datetime.now(timezone.utc).isoformat()
@@ -17,6 +17,7 @@ class GraphState(TypedDict, total=False):
     protocol: Protocol | None
     response: dict
     route: str
+    response_prefix: str
 
 def reset_guidance(s):
     s.protocol_id = s.protocol_version = s.protocol_digest = s.step_id = None
@@ -37,14 +38,24 @@ def observation_answer(s: SessionState, key: str, text: str):
     n = " ".join(normalized(text).split())
     for choice in observation_choices(s, key):
         value = choice["id"]
-        accepted = {value, *(OBS_LABELS[lang][value] for lang in OBS_LABELS)}
+        accepted = {value, *(OBS_LABELS[lang][value] for lang in OBS_LABELS), *OBSERVATION_ALIASES.get(key, {}).get(value, ())}
         if n in {" ".join(normalized(a).split()) for a in accepted}:
             return value
     return None
 
+def text_key(text):
+    return " ".join(normalized(text).split())
+
+def explicit_confirmation(text):
+    key = text_key(text)
+    return next((answer for answer, phrases in CONFIRMATION.items()
+                 if key in {text_key(item) for item in phrases}), None)
+
 def public_view(s: SessionState, protocol: Protocol | None = None):
     options = [{"id": k, "label": label} for k, label in zip(SCENARIOS, LABELS[s.language])]
     message = MESSAGES[s.language].get(s.mode, MESSAGES[s.language]["blocked"])
+    if s.mode == "welcome":
+        message += "\n\n" + CHAT_INTRO[s.language]
     choices = []
     ref = None
     if s.mode == "guidance" and protocol is not None and s.step_id:
@@ -67,6 +78,11 @@ def public_view(s: SessionState, protocol: Protocol | None = None):
         message = "\n".join(lines + ["", MESSAGES[s.language]["blocked"]])
     elif s.mode == "clarify" and s.scenario and not s.scenario_confirmed:
         message = SUGGESTED[s.language].format(scenario=LABELS[s.language][SCENARIOS.index(s.scenario)])
+    if s.mode in ("clarify", "welcome") and s.reported_fields:
+        lines = [REPORT_PREFIX[s.language]] + [
+            QUESTIONS[s.language][key] + " " + OBS_LABELS[s.language][getattr(s,key)]
+            for key in s.reported_fields]
+        message = "\n".join(lines + ["", message])
     return {"session_id": s.id, "revision": s.revision, "language": s.language,
             "mode": s.mode if s.mode != "guidance" or ref else "blocked",
             "message": message, "choices": choices, "protocol": ref,
@@ -91,6 +107,22 @@ def build_graph(classifier, registry):
             # "repeat" is an explicit fixed command only.
             if t.value.casefold().strip() in ("répète", "repete", "repeat", "أعد", "عاود"):
                 return {"session": s, "route": "resolve"}
+            # Confirmation textuelle = bilan seulement. Une fiche clinique ne démarre
+            # jamais sur cette branche : resolve exige toujours kind="scenario".
+            if s.mode == "clarify" and s.scenario and not s.scenario_confirmed:
+                confirmation = explicit_confirmation(t.value)
+                if confirmation == "oui":
+                    s.scenario_confirmed = True
+                    return {"session": s, "route": "resolve"}
+                if confirmation == "non":
+                    s.scenario = None
+                    return {"session": s, "route": "report"}
+            if s.mode != "guidance" and text_key(t.value) in {
+                "bonjour", "salut", "salam", "سلام", "مرحبا", "bonjour medai", "merci", "شكرا", "شكرا بزاف",
+                "bilan", "resume", "donne moi le bilan", "quel est le bilan",
+                "que dois je faire", "que faire", "que puis je faire", "et maintenant", "aide moi", "ساعدني", "شنو ندير", "ملخص الحالة",
+            }:
+                return {"session": s, "route": "report"}
             question = observation_question(s)
             answer = observation_answer(s, question, t.value) if question else None
             if answer is not None:
@@ -98,8 +130,9 @@ def build_graph(classifier, registry):
                 s.reported_fields.append(question)
                 # Le bilan peut progresser, mais une fiche exige une nouvelle sélection explicite.
                 return {"session": s, "route": "report"}
-            reset_guidance(s)
-            s.scenario_confirmed = False
+            if not question:
+                reset_guidance(s)
+                s.scenario_confirmed = False
             return {"session": s, "route": "classify"}
         if t.kind == "scenario":
             reset_guidance(s)
@@ -112,6 +145,12 @@ def build_graph(classifier, registry):
     def classify(state):
         s = state["session"]
         scenario, method = classifier.classify(state["turn"].value)
+        # Pendant le bilan sans protocole actif, une réponse incomprise ne doit
+        # pas effacer le dialogue. Un nouveau scénario reste à confirmer.
+        if observation_question(s) and (scenario not in SCENARIOS or scenario == s.scenario):
+            return {"session": s, "protocol": None, "response_prefix": UNCLEAR_ANSWER[s.language]}
+        reset_guidance(s)
+        s.scenario_confirmed = False
         s.scenario = scenario if scenario in SCENARIOS else None
         s.classification = method
         s.mode = "clarify"
@@ -156,7 +195,10 @@ def build_graph(classifier, registry):
     def render(state):
         s = state["session"]
         s.revision += 1
-        return {"session": s, "response": public_view(s, state.get("protocol"))}
+        view = public_view(s, state.get("protocol"))
+        if state.get("response_prefix"):
+            view["message"] = state["response_prefix"] + view["message"]
+        return {"session": s, "response": view}
 
     graph = StateGraph(GraphState)
     graph.add_node("route", route)

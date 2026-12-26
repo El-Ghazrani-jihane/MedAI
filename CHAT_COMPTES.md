@@ -1,0 +1,131 @@
+# MedAI 2.1 — Conversation et comptes facultatifs
+
+## Mise à jour (Windows, branche feature/qdrant)
+
+Si les modèles et les trois PDF sont déjà indexés, il ne faut **ni** relancer
+le script d'installation complet, ni télécharger BGE-M3, Qwen ou Whisper.
+
+```powershell
+git pull origin feature/qdrant
+docker compose --profile llm up -d --build api frontend proxy
+docker compose exec -T api python -m app.diagnostics check-accounts-db
+```
+
+La dernière commande crée des comptes et une conversation entièrement
+fictifs dans PostgreSQL, vérifie la persistance et l'isolation des
+propriétaires, puis supprime exclusivement ses propres données de test.
+Elle crée au besoin les nouvelles tables, sans modifier les tables
+existantes. Ne jamais utiliser `docker compose down -v`.
+
+Pour exécuter les tests complets, sans recalculer les embeddings :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\verify-medai.ps1
+```
+
+## Utilisation
+
+Ouvrir http://127.0.0.1:5173. Les numéros d'urgence restent affichés
+indépendamment de l'état du compte.
+
+### Mode invité
+
+- Saisir directement un message dans la zone de conversation, ou ouvrir
+  une session pour utiliser le microphone.
+- MedAI identifie une situation possible (règles NLP puis classification
+  locale structurée par Ollama si nécessaire).
+- Confirmer le scénario par le bouton ou par « oui » dans le dialogue.
+  La confirmation textuelle ouvre uniquement le bilan, jamais un geste.
+- Répondre aux questions successives, par exemple « C'est un adulte »,
+  « Il me répond », « Il respire normalement ». Les réponses courtes
+  explicites en français, arabe et darija sont prises en charge.
+- Le chatbot affiche la synthèse des observations déclarées. Le formulaire
+  latéral et la position GPS restent facultatifs ; le bilan est copiable.
+- Les messages invités ne sont pas archivés dans PostgreSQL. La session
+  opérationnelle Redis expire après 30 minutes d'inactivité.
+
+### Mode compte
+
+1. Ouvrir **Mon compte**, choisir **Créer un compte** (adresse e-mail et mot
+   de passe d'au moins 12 caractères) ou **Se connecter**.
+2. Avant d'envoyer le premier message, cocher explicitement **Conserver
+   cette conversation dans mon historique** si souhaité.
+3. Discuter normalement, par texte ou via la transcription vocale à confirmer.
+4. Terminer la session. Dans **Mes conversations**, ouvrir, consulter ou
+   supprimer une archive. Le même compte retrouve ses archives après une
+   reconnexion ou le rechargement de la page.
+
+Les archives sont en lecture seule. Pour une nouvelle urgence, ouvrir une
+nouvelle session plutôt que reprendre des observations anciennes.
+Une connexion n'est jamais requise pour accéder au mode invité.
+
+## Architecture
+
+```mermaid
+flowchart TD
+  A[React : message / microphone / formulaire] --> B[FastAPI]
+  B --> C[Redis : session active et révision]
+  B --> D[LangGraph : compréhension et transitions]
+  D --> E[NLP : règles puis Ollama local, classification uniquement]
+  D --> F[Registre des fiches signées / Qdrant]
+  D --> G[Réponse déterministe : question, bilan ou étape approuvée]
+  G --> A
+  B --> H{Compte + consentement à l'archive ?}
+  H -->|Oui| I[PostgreSQL : historique privé]
+  H -->|Non| J[Pas d'archive durable]
+```
+
+- `medai_accounts` : compte et hachage scrypt salé du mot de passe.
+- `medai_account_tokens` : empreinte SHA-256 du jeton aléatoire de connexion,
+  révocable et limité à 24 h.
+- `medai_conversations` : archives appartenant à un compte.
+- `medai_conversation_messages` : échanges ordonnés par révision.
+- Le cookie de compte est HttpOnly et SameSite=Strict, Secure en HTTPS ou
+  hors développement. Les écritures liées au compte nécessitent
+  `X-MedAI-Action: 1` ; CORS n'est pas ouvert. Les requêtes de connexion
+  ont leur propre limite de débit.
+- Toutes les lectures et suppressions d'archives sont filtrées par le
+  propriétaire authentifié côté serveur. Les jetons de session active
+  restent distincts des jetons de compte.
+- Les coordonnées issues du formulaire GPS, les circonstances saisies dans
+  le formulaire et les consignes cliniques affichées ne sont pas archivées.
+  La réduction des emails et numéros dans les messages ne garantit pas
+  une anonymisation complète : ne pas saisir d'identité ni d'adresse
+  de patient, même dans le chat.
+- Les archives peuvent comporter des informations médicales sensibles.
+  L'archivage est facultatif et limité à 200 révisions par session ; l'écran
+  liste les 100 conversations les plus récentes. Une absence d'archive ou
+  un échec de persistance est signalé sans bloquer le dialogue de secours.
+
+## API
+
+| Méthode | Chemin | Rôle |
+| --- | --- | --- |
+| POST | /v1/accounts/register | Inscription locale |
+| POST | /v1/accounts/login | Connexion locale |
+| GET | /v1/accounts/me | Compte courant |
+| POST | /v1/accounts/logout | Révocation du jeton |
+| GET | /v1/history | Liste privée |
+| GET | /v1/history/{id} | Détail privé |
+| DELETE | /v1/history/{id} | Suppression privée |
+
+L'API de session existante accepte désormais `save_history` (false par
+défaut) à la création. Le champ `history_saved` précise le résultat de
+l'archivage ; ne pas le confondre avec une validation clinique.
+
+## Avant un déploiement réel
+
+Le compte est un prototype local : il ne comprend pas de service d'envoi
+de mails, vérification d'adresse, récupération de mot de passe, ni dispositif
+complet de gouvernance des données de santé. Il faut une politique de
+rétention, de suppression des comptes, des sauvegardes chiffrées, TLS,
+une revue de sécurité et une revue réglementaire avant un pilote réel.
+
+La grille à remettre au validateur est dans [data/fiches/REVUE.md](data/fiches/REVUE.md). Les six dossiers de revue produits par Qdrant sont disponibles localement
+dans `data/knowledge/review/`. Ils contiennent des candidats documentaires,
+pas des gestes validés. Le professionnel habilité complète les conditions
+d'entrée et les transitions, relit le texte et les traductions, vérifie
+les références, puis signe la fiche selon [AGENT_MEDAI.md](AGENT_MEDAI.md).
+La publication vers `medai_protocols_v1` reste réservée exclusivement
+aux fiches dont la signature et les références sont vérifiées. Aucun
+LLM ne rédige une consigne clinique de remplacement.

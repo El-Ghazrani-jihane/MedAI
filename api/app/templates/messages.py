@@ -54,9 +54,9 @@ OBS_LABELS = {
     "darija": {"adulte": "كبير", "enfant": "طفل", "nourrisson": "رضيع", "oui": "آه", "non": "لا", "inconnu": "ما عارفش"},
 }
 SUGGESTED = {
-    "fr": "Situation possible : {scenario}. Confirmez le scénario avec le bouton correspondant. Ce n’est pas un diagnostic.",
-    "ar": "الحالة المحتملة: {scenario}. أكّد اختيار الحالة بالزر المناسب. هذا ليس تشخيصًا.",
-    "darija": "الحالة المحتملة: {scenario}. أكد الحالة بالزر المناسب. هاد الشي ماشي تشخيص.",
+    "fr": "Situation possible : {scenario}. Confirmez le scénario avec le bouton correspondant ou répondez « oui » pour préparer le bilan. Ce n’est pas un diagnostic.",
+    "ar": "الحالة المحتملة: {scenario}. أكّد الحالة بالزر المناسب أو أجب نعم لإعداد الملخص. هذا ليس تشخيصًا.",
+    "darija": "الحالة المحتملة: {scenario}. أكد الحالة بالزر المناسب ولا جاوب آه باش نوجدو الملخص. هاد الشي ماشي تشخيص.",
 }
 OBS_NOTICE = {
     "fr": "Aucun guidage clinique n’est actif. Pour préparer votre bilan aux secours : ",
@@ -65,3 +65,39 @@ OBS_NOTICE = {
 }
 
 REPORT_PREFIX = {"fr": "Bilan déclaré pour le régulateur :", "ar": "ملخص المعلومات المبلغ عنها للطوارئ:", "darija": "ملخص المعلومات اللي قلتي للإسعاف:"}
+
+# Dialogue non clinique, entièrement déterministe. Les variantes sont des réponses
+# explicites du témoin à une question précise, jamais des symptômes inférés.
+CONFIRMATION = {
+    "oui": ("oui", "oui c est ca", "oui exactement", "je confirme", "نعم", "نعم هذا صحيح", "آه", "ايه", "واخا"),
+    "non": ("non", "non ce n est pas ca", "لا", "لا ماشي هادي"),
+}
+OBSERVATION_ALIASES = {
+    "victim": {
+        "adulte": ("c est un adulte", "c est une adulte", "il est adulte", "elle est adulte", "un adulte", "une adulte", "شخص بالغ", "راجل كبير", "مرا كبيرة"),
+        "enfant": ("c est un enfant", "c est une enfant", "un enfant", "une enfant", "إنه طفل", "طفل صغير", "ولد صغير", "بنت صغيرة"),
+        "nourrisson": ("c est un bebe", "un bebe", "c est un nourrisson", "رضيع صغير"),
+        "inconnu": ("je ne sais pas son age", "لا أعرف عمره", "ما عارفش العمر"),
+    },
+    "consciousness": {
+        "oui": ("il repond", "elle repond", "oui il repond", "oui elle repond", "il me repond", "elle me repond", "يستجيب", "نعم يستجيب", "كيجاوب", "آه كيجاوب"),
+        "non": ("il ne repond pas", "elle ne repond pas", "non il ne repond pas", "non elle ne repond pas", "لا يستجيب", "ما كيجاوبش"),
+        "inconnu": ("je ne sais pas", "je ne suis pas sur", "je ne suis pas sure", "لا أعرف", "ما عارفش"),
+    },
+    "breathing_normal": {
+        "oui": ("il respire normalement", "elle respire normalement", "oui il respire normalement", "oui elle respire normalement", "يتنفس بشكل طبيعي", "كيتنفس عادي"),
+        "non": ("il ne respire pas", "elle ne respire pas", "il ne respire pas normalement", "elle ne respire pas normalement", "لا يتنفس", "ما كيتنفسش", "ما كيتنفسش عادي"),
+        "inconnu": ("je ne sais pas", "je ne suis pas sur", "je ne suis pas sure", "لا أعرف", "ما عارفش"),
+    },
+}
+CHAT_INTRO = {
+    "fr": "Bonjour, je suis MedAI. Décrivez la situation avec vos propres mots. Je vous poserai des questions et préparerai un bilan pour les secours. En cas d'urgence, appelez-les maintenant.",
+    "ar": "مرحبًا، أنا MedAI. صف الحالة بكلماتك. سأطرح عليك أسئلة وأعد ملخصًا للطوارئ. في حالة طارئة اتصل بهم الآن.",
+    "darija": "سلام، أنا MedAI. وصف ليا الحالة بكلامك. غادي نسولك ونوجد ملخص للإسعاف. إلا كانت حالة طارئة عيط ليهم دابا.",
+}
+
+UNCLEAR_ANSWER = {
+    "fr": "Je n’ai pas pu interpréter cette réponse avec certitude. Je ne vais pas deviner. ",
+    "ar": "لم أفهم الإجابة بشكل مؤكد. لن أخمّن. ",
+    "darija": "ما فهمتش الجواب بالضبط. ما غاديش نخمن. ",
+}

@@ -11,6 +11,7 @@ Le système repose sur une architecture déterministe et sécurisée (Guardrails
 - Interface vocale et multilingue (Français, Arabe, Darija).
 - Géolocalisation pour faciliter l'intervention des secours.
 - Génération d'un bilan secouriste pour la transmission aux équipes médicales.
+- Conversation texte/voix sans inscription ; compte facultatif et historique privé sur consentement.
 
 ## Stack technique
 - **Backend :** Python, FastAPI, LangGraph.
@@ -58,7 +59,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\setup-medai.ps1 -SkipIFRC -Sk
 - Qdrant : http://localhost:6333/dashboard
 - Audit documentaire : `data/knowledge/audit.json`
 
-Le dialogue conserve les bulles dans la mémoire de l'onglet jusqu'à fermeture
+Voir [CHAT_COMPTES.md](CHAT_COMPTES.md) pour la mise à jour rapide et les comptes.
+
+En mode invité, le dialogue conserve les bulles dans la mémoire de l'onglet jusqu'à fermeture
 de la session ou rechargement de la page. Les réponses structurées du bilan
 sont conservées temporairement dans Redis (TTL 30 min). En français, arabe et
 darija, le classifieur propose une situation, l'utilisateur la confirme, puis
@@ -66,7 +69,7 @@ le graphe recueille les observations déclarées quand aucune fiche applicable
 n'est active. Il n'utilise jamais le modèle pour produire des gestes médicaux.
 La synthèse de fin est déterministe. Les anciens gestes, lorsqu'une fiche
 signée existe, sont repliés dans l'historique et ne sont pas des consignes
-actuelles. Aucune certification clinique n'est fournie par l'installation.
+actuelles. Avec un compte et un consentement explicite à l'archivage, les échanges non cliniques peuvent être conservés dans PostgreSQL. Aucune certification clinique n'est fournie par l'installation.
 
 
 ### Vérifier rapidement les accès depuis Windows

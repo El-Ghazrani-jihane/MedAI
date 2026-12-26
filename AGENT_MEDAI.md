@@ -197,10 +197,10 @@ Ministère de la Santé (orientation police/gendarmerie, pas un SAMU garanti).
 Les sessions Redis expirent après 30 min d'inactivité ; le jeton est haché,
 vérifié pour chaque accès, et une révision CAS empêche le passage de deux
 réponses concurrentes. Les données sensibles restent en mémoire/Redis, sans
-sauvegarde Redis active. Le texte libre n'est pas conservé comme historique ;
+sauvegarde Redis active. En mode invité, le texte libre n'est pas conservé comme historique ;
 le bilan ne contient que les observations explicitement déclarées et les
 étapes confirmées (ce n'est pas une preuve d'exécution des gestes).
-Le navigateur ne sauvegarde pas jetons, GPS ni messages en stockage durable ;
+Le navigateur ne sauvegarde pas les jetons de session active, le GPS ni les messages en stockage durable ; le jeton du compte est un cookie HttpOnly limité dans le temps.
 le service worker met en cache uniquement l'interface statique.
 
 L'API ne journalise pas les corps ni les chemins de session ; le rate limit
@@ -210,7 +210,7 @@ une anonymisation Presidio complète. PostgreSQL est conservé ; les compteurs
 journaliers agrégés sont optionnels : après démarrage, exécuter
 `docker compose exec api python -m app.services.metrics` puis activer
 `METRICS_ENABLED=true` et recréer l'API. Rétention des compteurs 30 jours.
-Pas de stockage médical permanent dans ce lot.
+Le compte facultatif de MedAI 2.1 permet désormais l'archivage consentant des échanges non cliniques dans PostgreSQL. Ces échanges peuvent néanmoins contenir des informations médicales sensibles : voir [CHAT_COMPTES.md](CHAT_COMPTES.md) pour les limites de confidentialité et les endpoints. Sans consentement, aucun dialogue durable n'est créé.
 
 **Attention sécurité Git :** le .env est déjà suivi dans l'historique du dépôt.
 Ne pas y partager de secrets supplémentaires. Sauvegarder localement,

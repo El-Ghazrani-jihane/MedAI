@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './App.css'
+import Accounts, { accountLabels, accountRequest } from './Accounts.jsx'
 
 const labels = {
   fr: { title:'Assistance d’urgence', sub:'Prototype académique · aucun diagnostic', call:'Appelez les secours maintenant', loud:'Activez le haut-parleur et suivez le régulateur.', start:'Ouvrir une session', language:'Langue', situation:'Quel type de situation observez-vous ?', input:'Décrivez ce que vous observez…', send:'Envoyer', victim:'Victime', adult:'Adulte', child:'Enfant', baby:'Nourrisson', unknown:'Inconnu', conscious:'Répond ?', breathing:'Respire normalement ?', yes:'Oui', no:'Non', situationNote:'Informations déclarées', save:'Enregistrer', gps:'Ma position GPS', landmark:'Repère ou adresse', report:'Bilan secouriste', copy:'Copier le bilan', finish:'Terminer la session', confirmCall:'Appel effectué', repeat:'Répéter', unavailable:'Service indisponible. Utilisez les numéros ci-dessus.', microphone:'Enregistrer la voix', stop:'Arrêter', voiceNote:'Vérifiez la transcription avant envoi.', suggestion:'Scénario proposé — confirmez votre choix', blocked:'Aucun protocole approuvé pour cette situation. Contactez les secours.', callDone:'Appel déclaré', waiting:'Traitement…', situations:['Arrêt cardiaque','Étouffement','Hémorragie','Brûlure','Inconscience','AVC'] },
@@ -16,6 +17,12 @@ const emergency = [{number:'141',fr:'SAMU',ar:'الإسعاف الطبي',darija
 
 function App(){
   const [lang,setLang]=useState('fr')
+  const [account,setAccount]=useState(null)
+  const [accountOpen,setAccountOpen]=useState(false)
+  const [saveHistory,setSaveHistory]=useState(false)
+  const [historyWarning,setHistoryWarning]=useState(false)
+  const a=accountLabels(lang)
+  useEffect(()=>{let live=true;accountRequest('/accounts/me').then(user=>{if(live)setAccount(user)}).catch(()=>{});return()=>{live=false}},[])
   const [s,setS]=useState(null)
   const [history,setHistory]=useState([])
   const [health,setHealth]=useState(null)
@@ -33,7 +40,7 @@ function App(){
   useEffect(()=>{const el=chatHistory.current;if(el)el.scrollTop=el.scrollHeight},[history,busy])
   useEffect(()=>{let active=true;const refresh=()=>fetch('/v1/health',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(h=>{if(active)setHealth(h)}).catch(()=>{if(active)setHealth(null)});refresh();const interval=setInterval(refresh,30000);return()=>{active=false;clearInterval(interval)}},[])
   function append(role,content,protocol=null){const id=++sequence.current;setHistory(old=>[...old,{id,role,content,protocol}])}
-  function received(data){setS(data);if(data.observations)setObs(data.observations);append('assistant',data.message,data.protocol)}
+  function received(data){setS(data);if(data.observations)setObs(data.observations);if(data.history_saved===false&&account&&saveHistory)setHistoryWarning(true);append('assistant',data.message,data.protocol)}
 
   const [metronome,setMetronome]=useState(false)
   const audioContext=useRef(null)
@@ -59,7 +66,7 @@ function App(){
     return ()=>window.removeEventListener('offline',offline)
   },[t.unavailable])
   async function request(path,method='GET',body=null,secret=token){
-    const headers=secret?{Authorization:'Bearer '+secret}:{}
+    const headers={'X-MedAI-Action':'1',...(secret?{Authorization:'Bearer '+secret}:{})}
     if(body && !(body instanceof FormData))headers['Content-Type']='application/json'
     const r=await fetch('/v1'+path,{method,headers,body:body instanceof FormData?body:body?JSON.stringify(body):undefined,cache:'no-store'})
     if(!r.ok)throw Error(r.status===409?'revision':t.unavailable)
@@ -71,8 +78,18 @@ function App(){
     try{await fn()}catch(e){setError(e.message==='revision'?'Session modifiée. Actualisez le bilan avant de réessayer.':t.unavailable);if(e.message==='revision'&&s){try{setS(await request('/sessions/'+s.session_id))}catch{}} else if(s){clearApprovedPlayback();setS(prev=>({...prev,protocol:null,choices:[],mode:'blocked',message:t.unavailable}))}}
     finally{sending.current=false;setBusy(false)}
   }
-  async function start(){
-    await perform(async()=>{const data=await request('/sessions','POST',{language:lang},'');setToken(data.token);setHistory([]);received(data);setReport(null)})
+  async function start(initial=''){
+    if(sending.current)return
+    await perform(async()=>{
+      setHistoryWarning(false)
+      const data=await request('/sessions','POST',{language:lang,save_history:!!account&&saveHistory},'')
+      setToken(data.token);setHistory([]);received(data);setReport(null);setAccountOpen(false)
+      if(initial.trim()){
+        append('user',initial);setText('')
+        try{received(await request('/sessions/'+data.session_id+'/messages','POST',{kind:'text',value:initial,revision:data.revision},data.token))}
+        catch(e){append('assistant',t.unavailable);throw e}
+      }
+    })
   }
   async function turn(kind,value=''){
     if(!s||sending.current)return
@@ -89,7 +106,7 @@ function App(){
   }
   async function saveObs(){
     clearApprovedPlayback()
-    await perform(async()=>{await request('/sessions/'+s.session_id+'/observations','POST',{...obs,revision:s.revision});append('user',t.observationSaved);received(await request('/sessions/'+s.session_id));setReport(null)})
+    await perform(async()=>{const data=await request('/sessions/'+s.session_id+'/observations','POST',{...obs,revision:s.revision});append('user',t.observationSaved);received(data);setReport(null)})
   }
   async function savePosition(coords=null){
     await perform(async()=>{const data=await request('/sessions/'+s.session_id+'/position','POST',{...(coords?{latitude:coords.latitude,longitude:coords.longitude,accuracy_m:coords.accuracy}:s.location?.latitude!=null?{latitude:s.location.latitude,longitude:s.location.longitude,accuracy_m:s.location.accuracy_m}:{}),landmark,revision:s.revision});setS(prev=>({...prev,...data}));setReport(null)})
@@ -107,14 +124,19 @@ function App(){
       media.start();setRecording(true);timer.current=setTimeout(()=>{if(media.state==='recording')media.stop()},20000)
     }catch{stream.current?.getTracks().forEach(track=>track.stop());setError(t.unavailable)}
   }
-  async function close(){clearApprovedPlayback();await perform(async()=>{await request('/sessions/'+s.session_id,'DELETE');setS(null);setToken('');setReport(null);setText('');setLandmark('');setHistory([])})}
+  async function close(){clearApprovedPlayback();await perform(async()=>{await request('/sessions/'+s.session_id,'DELETE');setS(null);setToken('');setReport(null);setText('');setLandmark('');setHistory([]);setHistoryWarning(false);if(account)setAccountOpen(true)})}
   return <div className="shell" dir={lang==='fr'?'ltr':'rtl'} lang={lang==='fr'?'fr':'ar'}>
-    <header><div className="brand"><span className="brand-mark" aria-hidden="true">✚</span><div><strong>MedAI</strong><small>{t.sub}</small></div></div><label className="language">{t.language}<select value={lang} onChange={e=>setLang(e.target.value)} disabled={!!s||busy}><option value="fr">Français</option><option value="ar">العربية</option><option value="darija">الدارجة</option></select></label></header>
+    <header><div className="brand"><span className="brand-mark" aria-hidden="true">✚</span><div><strong>MedAI</strong><small>{t.sub}</small></div></div><label className="language">{t.language}<select value={lang} onChange={e=>setLang(e.target.value)} disabled={!!s||busy}><option value="fr">Français</option><option value="ar">العربية</option><option value="darija">الدارجة</option></select></label><button className="secondary account-toggle" onClick={()=>setAccountOpen(v=>!v)}>{account?a.history:a.account}</button></header>
     <main className={s?"session-main":""}>
       {!s&&<section className="intro"><h1>{t.title}</h1><p>{t.sub}</p></section>}
       <section className="emergency" aria-label={t.call}><div className="emergency-heading"><span aria-hidden="true">!</span><div><h2>{t.call}</h2><p>{t.loud}</p></div></div><div className="numbers">{emergency.map(e=><a key={e.number} href={'tel:'+e.number}><strong>{e.number}</strong><small>{e[lang]}</small></a>)}</div>{s&&<button className="call-confirm" disabled={busy||s.call_confirmed} onClick={()=>turn('call_confirm')}>{s.call_confirmed?'✓ '+t.callDone:t.confirmCall}</button>}</section>
+      {accountOpen&&<Accounts lang={lang} account={account} onAccount={user=>{setAccount(user);setSaveHistory(false)}} active={!!s||busy} onClose={()=>setAccountOpen(false)}/>}
       {error&&<p className="error" role="alert">{error}</p>}
-      {!s?<section className="panel welcome"><p className="welcome-copy">{t.hint}</p><button className="primary" disabled={busy} onClick={start}>{busy?t.waiting:t.start}</button></section>:<>
+      {historyWarning&&<p className="history-warning" role="status">{a.failed}</p>}
+      {!s?<section className="panel welcome"><p className="welcome-copy">{t.hint}</p>
+      {account&&<div className="history-consent"><label><input type="checkbox" checked={saveHistory} disabled={busy} onChange={e=>setSaveHistory(e.target.checked)}/>{a.consent}</label><small>{a.privacy}</small></div>}
+      <form className="composer landing-composer" onSubmit={e=>{e.preventDefault();if(text.trim())start(text)}}><textarea value={text} onChange={e=>setText(e.target.value)} placeholder={t.input} aria-label={t.input} maxLength={1000} disabled={busy} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();if(text.trim())start(text)}}}/><div><button type="button" className="secondary" disabled={busy} onClick={()=>start()}>{t.start}</button><button className="primary" disabled={busy||!text.trim()}>{busy?t.waiting:t.send} ↑</button></div></form>
+      {!account&&<p className="muted">{a.guest} · {t.end}</p>}</section>:<>
       <div className="session-layout">
       <section className="panel chat" aria-label={t.conversation}>
         <div className="chat-head"><div><h2>{t.conversation}</h2><small>{t.session} · {t.sub}</small></div><span className={'state '+s.mode}>{s.protocol?'Fiche '+s.protocol.version:'Prototype'}</span></div>
@@ -132,7 +154,7 @@ function App(){
         <div className="scenario-grid">{(s.scenario_options||ids.map((id,i)=>({id,label:t.situations[i]}))).map(o=><button className={s.scenario===o.id?'scenario selected':'scenario'} key={o.id} disabled={busy||recording} onClick={()=>turn('scenario',o.id)}>{o.label}</button>)}</div></details>}
         {s.observation_question&&<div className="choices observation-choices">{s.observation_options.map(c=><button key={c.id} disabled={busy||recording} className="secondary" onClick={()=>turn('text',c.label)}>{c.label}</button>)}</div>}
         {s.protocol&&<div className="step"><small>{s.protocol.fiche_id} · {s.protocol.version} · {s.protocol.step_id}</small><div className="choices">{s.choices.map(c=><button key={c.id} disabled={busy||recording} className="primary" onClick={()=>turn('answer',c.id)}>{c.label}</button>)}<button className="secondary" disabled={busy||recording} onClick={()=>turn('repeat')}>{t.repeat}</button>{s.protocol.has_audio&&<button className="secondary" disabled={busy} onClick={playApproved}>🔊 Audio</button>}{s.protocol.metronome_bpm&&<button className="secondary" onClick={toggleMetronome}>{metronome?'■':'▶'} Métronome</button>}</div></div>}
-        <form className="composer" onSubmit={e=>{e.preventDefault();if(text.trim())turn('text',text)}}><textarea aria-label={t.input} placeholder={t.input} maxLength={1000} value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();if(text.trim()&&!busy&&!recording)turn('text',text)}}} disabled={busy||recording}/><div><button type="button" className="secondary" disabled={busy||(!recording&&!health?.asr_model_ready)} onClick={voice} title={!health?.asr_model_ready?t.voiceOff:t.microphone}>{recording?t.stop:'🎙 '+t.microphone}</button><button className="primary" disabled={busy||recording||!text.trim()}>{busy?t.waiting:t.send} ↑</button></div></form><small className="muted">{health?.asr_model_ready?t.voiceNote:t.voiceOff} · {t.end}</small>
+        <form className="composer" onSubmit={e=>{e.preventDefault();if(text.trim())turn('text',text)}}><textarea aria-label={t.input} placeholder={t.input} maxLength={1000} value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();if(text.trim()&&!busy&&!recording)turn('text',text)}}} disabled={busy||recording}/><div><button type="button" className="secondary" disabled={busy||(!recording&&!health?.asr_model_ready)} onClick={voice} title={!health?.asr_model_ready?t.voiceOff:t.microphone}>{recording?t.stop:'🎙 '+t.microphone}</button><button className="primary" disabled={busy||recording||!text.trim()}>{busy?t.waiting:t.send} ↑</button></div></form><small className="muted">{health?.asr_model_ready?t.voiceNote:t.voiceOff} · {account&&saveHistory?(historyWarning?a.failed:a.saved):t.end}</small>
         </div>
       </section>
       <aside className="session-sidebar" aria-label={t.actions}>

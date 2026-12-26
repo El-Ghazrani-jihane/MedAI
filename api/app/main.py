@@ -14,9 +14,11 @@ from app.services.session_store import RedisStore
 from app.services.asr import LocalASR
 from app.routes.sessions import router
 from app.routes.speech import router as speech_router
+from app.routes.accounts import router as accounts_router
+from app.services.accounts import AccountStore
 
-def create_app(*, store=None, classifier=None, registry=None, asr=None, db=None):
-    app = FastAPI(title=settings.APP_NAME, version="2.0.0",
+def create_app(*, store=None, classifier=None, registry=None, asr=None, db=None, accounts=None):
+    app = FastAPI(title=settings.APP_NAME, version="2.1.0",
                   docs_url="/docs" if settings.APP_ENV == "development" else None,
                   redoc_url=None)
     # Aucun service réseau n'est contacté à l'import. Connexion effectuée à la demande.
@@ -27,6 +29,11 @@ def create_app(*, store=None, classifier=None, registry=None, asr=None, db=None)
     app.state.store, app.state.registry, app.state.db = store, registry, db
     app.state.graph = build_graph(classifier, registry)
     app.state.asr = asr if asr is not None else LocalASR(settings.ASR_MODEL_PATH) if settings.ASR_ENABLED else None
+    if accounts is None:
+        from app.database import engine
+        accounts = AccountStore(engine)
+    app.state.accounts = accounts
+    app.include_router(accounts_router)
     app.include_router(router)
     app.include_router(speech_router)
 
@@ -49,11 +56,11 @@ def create_app(*, store=None, classifier=None, registry=None, asr=None, db=None)
                 from time import time
                 from starlette.concurrency import run_in_threadpool
                 # Limitation best-effort par adresse/vue du proxy, sans conserver l'IP brute.
-                key = "medai:rate:" + sha256((request.client.host if request.client else "unknown").encode()).hexdigest() + ":" + str(int(time() / 60))
+                key = ("medai:auth-rate:" if request.url.path in ("/v1/accounts/login", "/v1/accounts/register") else "medai:rate:") + sha256((request.client.host if request.client else "unknown").encode()).hexdigest() + ":" + str(int(time() / 60))
                 def allow():
                     with store.redis.pipeline(transaction=True) as p:
                         n, _ = p.incr(key).expire(key, 120).execute()
-                    return n <= 120
+                    return n <= (12 if request.url.path in ("/v1/accounts/login", "/v1/accounts/register") else 120)
                 try:
                     if not await run_in_threadpool(allow):
                         return JSONResponse({"detail": "Limite atteinte ; contactez les secours"}, status_code=429)

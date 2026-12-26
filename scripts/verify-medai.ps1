@@ -22,6 +22,9 @@ try {
     $Postgres = Invoke-RestMethod "http://127.0.0.1:8000/health/postgres"
     if ($Postgres.status -ne "OK") { throw "PostgreSQL inaccessible depuis FastAPI." }
     Write-Host "Connexion interne FastAPI - PostgreSQL : OK."
+    docker compose exec -T api python -m app.diagnostics check-accounts-db
+    Check-Exit
+    Write-Host "Comptes, historique SQL, isolation et suppression des donnees de test : OK."
     $collections = Invoke-RestMethod "http://127.0.0.1:6333/collections"
     if ($collections.status -ne "ok") { throw "Qdrant inaccessible via le proxy local." }
     $Base = "http://127.0.0.1:5173/v1"
@@ -35,10 +38,10 @@ try {
         $Result = Invoke-RestMethod "$Base/sessions/$($Session.session_id)/messages" -Headers $Headers -Method Post -ContentType "application/json" -Body $Body
         if ($Result.scenario_confirmed -or $null -ne $Result.protocol -or $Result.mode -ne "clarify") { throw "Le classifieur ne doit jamais ouvrir de fiche automatiquement." }
         if ($Result.scenario -ne "arret_cardiaque") { throw "Scenario attendu non reconnu." }
-        $Body = @{kind="scenario";value="arret_cardiaque";revision=$Result.revision} | ConvertTo-Json
+        $Body = @{kind="text";value="oui";revision=$Result.revision} | ConvertTo-Json
         $Result = Invoke-RestMethod "$Base/sessions/$($Session.session_id)/messages" -Headers $Headers -Method Post -ContentType "application/json" -Body $Body
-        if ($null -ne $Result.protocol) { throw "Un bilan sans groupe de victime ne doit pas ouvrir une fiche." }
-        foreach ($value in @("adulte","oui","oui")) {
+        if ($null -ne $Result.protocol) { throw "La confirmation textuelle ne doit jamais ouvrir de fiche." }
+        foreach ($value in @("C est un adulte","Il me repond","Il respire normalement")) {
             $Body = @{kind="text";value=$value;revision=$Result.revision} | ConvertTo-Json
             $Result = Invoke-RestMethod "$Base/sessions/$($Session.session_id)/messages" -Headers $Headers -Method Post -ContentType "application/json" -Body $Body
             if ($null -ne $Result.protocol) { throw "Le texte ne doit jamais ouvrir de fiche." }

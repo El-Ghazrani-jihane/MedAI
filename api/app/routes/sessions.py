@@ -5,6 +5,8 @@ from app.agent.graph import now, public_view, reset_guidance
 from app.services.session_store import SessionMissing, RevisionConflict
 from app.services.bilan_service import bilan
 from app.services.classifier import redact, SCENARIOS
+from app.routes.accounts import account, require_action
+from app.templates.messages import LABELS, OBS_LABELS, QUESTIONS
 
 router = APIRouter(prefix="/v1")
 
@@ -55,16 +57,25 @@ def check_revision(s, revision):
 @router.post("/sessions", status_code=201)
 def start(body: StartSession, request: Request, tasks: BackgroundTasks):
     s = SessionState(id=str(uuid4()), created_at=now(), language=body.language)
+    if body.save_history:
+        require_action(request)
+        s.history_owner = account(request)["id"]
     try:
         token = request.app.state.store.create(s)
     except Exception:
         raise HTTPException(503, "Session indisponible ; contactez les secours")
     metric(tasks, "opened")
-    return {**public_view(s), "token": token}
+    view = public_view(s)
+    saved = False
+    if s.history_owner:
+        try:
+            request.app.state.accounts.archive_start(s.history_owner, s, view)
+            saved = True
+        except Exception:
+            pass  # L'assistance ne dépend pas de la persistance.
+    return {**view, "token": token, "history_saved": saved}
 
-@router.get("/sessions/{session_id}")
-def get(session_id: str, request: Request, token: str = Depends(access)):
-    s = session(request, session_id, token)
+def verified_view(request, s):
     # Reverify approved content on every retrieval, without advancing the graph.
     protocol = None
     if s.mode == "guidance" and s.scenario_confirmed:
@@ -77,6 +88,10 @@ def get(session_id: str, request: Request, token: str = Depends(access)):
             pass
     return public_view(s, protocol)
 
+@router.get("/sessions/{session_id}")
+def get(session_id: str, request: Request, token: str = Depends(access)):
+    return verified_view(request, session(request, session_id, token))
+
 @router.post("/sessions/{session_id}/messages")
 def message(session_id: str, body: Turn, request: Request, tasks: BackgroundTasks, token: str = Depends(access)):
     s = session(request, session_id, token)
@@ -86,7 +101,19 @@ def message(session_id: str, body: Turn, request: Request, tasks: BackgroundTask
     result = request.app.state.graph.invoke({"session": s, "turn": body})
     save(request, result["session"], token, body.revision)
     metric(tasks, result["session"].mode)
-    return result["response"]
+    view = result["response"]
+    if s.history_owner:
+        value = body.value
+        if body.kind == "scenario":
+            value = LABELS[s.language][SCENARIOS.index(value)]
+        elif body.kind not in ("text", "answer"):
+            value = {"call_confirm":"[Appel déclaré]", "repeat":"[Répéter]"}.get(body.kind, body.kind)
+        try:
+            view["history_saved"] = request.app.state.accounts.archive_turn(result["session"], value, view,
+                clinical=body.kind == "answer" or (body.kind == "repeat" and s.mode == "guidance"))
+        except Exception:
+            view["history_saved"] = False
+    return view
 
 @router.post("/sessions/{session_id}/position")
 def location(session_id: str, body: Position, request: Request, token: str = Depends(access)):
@@ -110,7 +137,16 @@ def observe(session_id: str, body: Observations, request: Request, token: str = 
     s.circumstances = redact(body.circumstances)
     s.revision += 1
     save(request, s, token, body.revision)
-    return {"revision": s.revision, "victim": s.victim, "mode": s.mode}
+    view = verified_view(request, s)
+    if s.history_owner:
+        # Ne conserver ni la localisation, ni les circonstances du formulaire.
+        summary = " / ".join(QUESTIONS[s.language][key] + " " + OBS_LABELS[s.language][getattr(s, key)]
+                            for key in ("victim", "consciousness", "breathing_normal"))
+        try:
+            view["history_saved"] = request.app.state.accounts.archive_turn(s, summary, view)
+        except Exception:
+            view["history_saved"] = False
+    return view
 
 @router.get("/sessions/{session_id}/bilan")
 def get_bilan(session_id: str, request: Request, token: str = Depends(access)):

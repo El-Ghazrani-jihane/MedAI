@@ -93,9 +93,56 @@ def check_asr(asr=None) -> dict:
     return result
 
 
+def check_accounts_db(engine=None) -> None:
+    """Vérification SQL réelle avec des données fictives supprimées en finally."""
+    from uuid import uuid4
+    from secrets import token_urlsafe
+    from sqlalchemy import delete
+    from app.services.accounts import AccountStore, users, tokens, conversations, messages
+    from app.schemas.agent import SessionState
+    from app.agent.graph import now, public_view
+    if engine is None:
+        from app.database import engine
+    store = AccountStore(engine)
+    owners = []
+    try:
+        password = token_urlsafe(24)
+        owner = store.register(f"test-{uuid4()}@example.invalid", password)
+        owners.append(owner["id"])
+        other = store.register(f"test-{uuid4()}@example.invalid", password)
+        owners.append(other["id"])
+        auth = store.issue(store.login(owner["email"], password))
+        if store.identify(auth) != owner:
+            raise RuntimeError("Authentification de test invalide")
+        state = SessionState(id=str(uuid4()), language="fr", created_at=now(), history_owner=owner["id"])
+        store.archive_start(owner["id"], state, public_view(state))
+        state.revision = 1
+        if not store.archive_turn(state, "Simulation non clinique", public_view(state)):
+            raise RuntimeError("Archivage de test indisponible")
+        archive = AccountStore(engine).detail(owner["id"], state.id)
+        if len(archive["messages"]) != 3 or store.detail(other["id"], state.id) is not None:
+            raise RuntimeError("Historique privé ou persistance non conforme")
+        store.revoke(auth)
+        if store.identify(auth) is not None:
+            raise RuntimeError("Jeton non révoqué")
+        if not store.remove(owner["id"], state.id):
+            raise RuntimeError("Suppression de test indisponible")
+    finally:
+        # Ne vise que les identifiants aléatoires créés par cette sonde.
+        if owners:
+            with engine.begin() as conn:
+                ids = conn.execute(conversations.select().where(conversations.c.owner_id.in_(owners))).mappings().all()
+                if ids:
+                    conn.execute(delete(messages).where(messages.c.conversation_id.in_([row["id"] for row in ids])))
+                conn.execute(delete(conversations).where(conversations.c.owner_id.in_(owners)))
+                conn.execute(delete(tokens).where(tokens.c.owner_id.in_(owners)))
+                conn.execute(delete(users).where(users.c.id.in_(owners)))
+    print(json.dumps({"accounts": "ok", "history": "ok", "owner_isolation": "ok", "test_data_removed": True}), flush=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("wait-qdrant", "check-bge", "install-whisper", "check-audio-decoder", "check-asr"))
+    parser.add_argument("command", choices=("wait-qdrant", "check-bge", "install-whisper", "check-audio-decoder", "check-asr", "check-accounts-db"))
     args = parser.parse_args()
     if args.command == "wait-qdrant":
         wait_qdrant(os.getenv("QDRANT_URL", "http://qdrant-rag:6333"))
@@ -107,6 +154,8 @@ def main() -> None:
         check_audio_decoder()
     elif args.command == "check-asr":
         check_asr()
+    elif args.command == "check-accounts-db":
+        check_accounts_db()
 
 
 if __name__ == "__main__":

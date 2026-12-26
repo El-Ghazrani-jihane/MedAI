@@ -130,7 +130,9 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(self.s["observation_question"], "victim")
         self.turn("text", "Je ne sais pas, peut-être enfant ou adulte")
         self.assertEqual(self.s["victim"], "inconnu")
-        self.assertFalse(self.s["scenario_confirmed"])
+        # En l'absence de nouveau scénario, reposer la même question, jamais deviner.
+        self.assertEqual(self.s["observation_question"], "victim")
+        self.assertIn("ne vais pas deviner", self.s["message"])
         self.assertIsNone(self.s["protocol"])
 
     def test_qdrant_health_distinguishes_empty_and_missing(self):
@@ -162,6 +164,17 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(self.turn("answer", "end").json()["mode"], "complete")
         b = self.client.get(self.path + "/bilan", headers=self.headers).json()
         self.assertEqual([x["step_id"] for x in b["confirmed_steps"]], ["a", "b"])
+
+    def test_text_confirmation_never_opens_signed_protocol(self):
+        p = self.fixture()
+        publish(self.db, self.write(p), self.directory, self.keys)
+        self.adult()
+        self.turn("text", "arrêt cardiaque")
+        self.turn("text", "oui")
+        self.assertTrue(self.s["scenario_confirmed"])
+        self.assertIsNone(self.s["protocol"])
+        self.assertEqual(self.s["mode"], "blocked")
+        self.assertEqual(self.turn("scenario", "arret_cardiaque").json()["message"], "Simulation technique A.")
 
     def test_tampered_signature_blocks(self):
         p = self.fixture()
