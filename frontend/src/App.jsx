@@ -10,9 +10,14 @@ const labels = {
   darija: { title:'المساعدة فحالة طارئة', sub:'نموذج جامعي · ماشي تشخيص', call:'عيط للطوارئ دابا', loud:'دير الهاتف فالسبيكر وتبع تعليمات اللي جاوبك.', start:'بدا الجلسة', language:'اللغة', situation:'شنو الحالة اللي كتشوف؟', input:'وصف لينا شنو كتشوف…', send:'صيفط', victim:'المصاب', adult:'كبير', child:'طفل', baby:'رضيع', unknown:'ما عارفش', conscious:'كيجاوب؟', breathing:'كيتنفس عادي؟', yes:'آه', no:'لا', situationNote:'المعلومات اللي قلتي', save:'سجل', gps:'الموقع ديالي', landmark:'علامة ولا عنوان', report:'ملخص الحالة', copy:'نسخ الملخص', finish:'سالي الجلسة', confirmCall:'عيطت', repeat:'عاود', unavailable:'الخدمة ما خداماش. عيط للطوارئ.', microphone:'سجل الصوت', stop:'حبس', voiceNote:'الهضرة كتمشي للمحادثة. أكد المعلومات بالصوت ولا بالكتابة.', suggestion:'الحالة المقترحة — أكد الاختيار ديالك', blocked:'ما كايناش بطاقة مصادق عليها. عيط للطوارئ.', callDone:'العيطة تسجلات', waiting:'تسنى…', situations:['القلب وقف','شرق','الدم بزاف','تحرق','ما واعيش','جلطة'] },
 }
 const conversationLabels = {
-  fr:{conversation:'Conversation',you:'Vous',assistant:'MedAI',hint:'Décrivez la situation, puis répondez aux questions. Les consignes proviennent uniquement de fiches approuvées.',voiceOff:'Reconnaissance vocale indisponible',history:'Ancienne étape — ne pas utiliser comme consigne actuelle',session:'Session active',actions:'Informations de la session',observationSaved:'Informations déclarées enregistrées',thinking:'MedAI analyse votre message…',end:'Le dialogue est effacé à la fin de la session.'},
-  ar:{conversation:'المحادثة',you:'أنت',assistant:'MedAI',hint:'صف الحالة ثم أجب عن الأسئلة. التعليمات من بطاقات معتمدة فقط.',voiceOff:'التعرف على الصوت غير متاح',history:'خطوة سابقة — لا تستخدمها كتعليمات حالية',session:'جلسة نشطة',actions:'معلومات الجلسة',observationSaved:'تم حفظ المعلومات',thinking:'جارٍ تحليل الرسالة…',end:'تُمسح المحادثة عند انتهاء الجلسة.'},
-  darija:{conversation:'المحادثة',you:'نتا',assistant:'MedAI',hint:'وصف الحالة وجاوب على الأسئلة. التعليمات غير من البطاقات المصادق عليها.',voiceOff:'الصوت ما متاحش',history:'مرحلة قديمة — ما تستعملهاش كتعليمات دابا',session:'جلسة خدامة',actions:'معلومات الجلسة',observationSaved:'تسجلات المعلومات',thinking:'كنحللو الرسالة…',end:'المحادثة كتتمسح منين كتسالي الجلسة.'},
+  fr:{conversation:'Conversation',you:'Vous',assistant:'MedAI',hint:'Pour vous-même ou pour quelqu’un d’autre, décrivez la situation. Les consignes proviennent uniquement de fiches approuvées.',voiceOff:'Reconnaissance vocale indisponible',history:'Ancienne étape — ne pas utiliser comme consigne actuelle',session:'Session active',actions:'Informations de la session',observationSaved:'Informations déclarées enregistrées',thinking:'MedAI analyse votre message…',end:'Le dialogue est effacé à la fin de la session.'},
+  ar:{conversation:'المحادثة',you:'أنت',assistant:'MedAI',hint:'صف ما يحدث لك أو لشخص آخر. التعليمات من بطاقات معتمدة فقط.',voiceOff:'التعرف على الصوت غير متاح',history:'خطوة سابقة — لا تستخدمها كتعليمات حالية',session:'جلسة نشطة',actions:'معلومات الجلسة',observationSaved:'تم حفظ المعلومات',thinking:'جارٍ تحليل الرسالة…',end:'تُمسح المحادثة عند انتهاء الجلسة.'},
+  darija:{conversation:'المحادثة',you:'نتا',assistant:'MedAI',hint:'وصف شنو واقع ليك ولا لشي واحد آخر. التعليمات غير من البطاقات المصادق عليها.',voiceOff:'الصوت ما متاحش',history:'مرحلة قديمة — ما تستعملهاش كتعليمات دابا',session:'جلسة خدامة',actions:'معلومات الجلسة',observationSaved:'تسجلات المعلومات',thinking:'كنحللو الرسالة…',end:'المحادثة كتتمسح منين كتسالي الجلسة.'},
+}
+const careCopy={
+  fr:{subject:'Personne concernée', self:'Moi-même', other:'Une autre personne', unknown:'Non renseigné', who:'Qui est concerné ?', own:'Vous', someone:'La personne concernée', age:'Groupe d’âge', selfBreathing:'Respirez-vous normalement ?', notAssessed:'Non évaluée', desc:'Décrivez ce qui vous arrive ou ce qui arrive à quelqu’un…', situation:'Situation déclarée (pas un diagnostic)', report:'Bilan de transmission', reportInfo:'À lire au régulateur ou à remettre à l’équipe de secours. Ne retardez pas l’appel pour préparer le bilan.', reportPrivacy:'Le PDF peut contenir votre localisation et des données sensibles. Partagez-le uniquement avec les secours.', download:'Télécharger le PDF', reportError:'Le bilan n’a pas pu être récupéré. Réessayez sans retarder l’appel.', reportBusy:'Préparation…', callNo:'Non déclaré', callYes:'Déclaré', circumstances:'Circonstances', steps:'Étapes confirmées dans le dialogue (pas une preuve de réalisation)', editSubject:'Préciser la personne', confirmChange:'Changer la personne concernée réinitialise ses observations. Continuer ?', time:'Édité le', startTime:'Début de session', readReport:'Afficher le bilan', finishHint:'Téléchargez le bilan avant de terminer si vous souhaitez le conserver.'},
+  ar:{subject:'الشخص المعني', self:'أنا المصاب', other:'شخص آخر', unknown:'غير مذكور', who:'من المعني بالحالة؟', own:'أنت', someone:'الشخص المعني', age:'الفئة العمرية', selfBreathing:'هل تتنفس بشكل طبيعي؟', notAssessed:'غير مقيّمة', desc:'صف ما يحدث لك أو لشخص آخر…', situation:'الحالة المبلغ عنها (ليست تشخيصا)', report:'ملخص تسليم الحالة', reportInfo:'اقرأ الملخص للمجيب أو سلمه لفريق الإسعاف. لا تؤخر الاتصال بالطوارئ.', reportPrivacy:'قد يحتوي الملف على موقعك ومعلومات حساسة. شاركه مع الإسعاف فقط.', download:'تحميل PDF', reportError:'تعذر تحميل الملخص. حاول مجددًا دون تأخير الاتصال.', reportBusy:'جارٍ التحضير…', callNo:'لم يبلغ عنه', callYes:'تم الإبلاغ', circumstances:'الظروف', steps:'الخطوات المؤكدة في الحوار (ليست دليلا على التنفيذ)', editSubject:'حدد الشخص', confirmChange:'سيتم إعادة ضبط الملاحظات عند تغيير الشخص. متابعة؟', time:'تاريخ التقرير', startTime:'بداية الجلسة', readReport:'عرض الملخص', finishHint:'حمّل الملخص قبل إنهاء الجلسة إذا أردت الاحتفاظ به.'},
+  darija:{subject:'شكون المعني', self:'أنا', other:'شي واحد آخر', unknown:'ما معروفش', who:'شكون اللي فيه الحالة؟', own:'نتا', someone:'المصاب', age:'العمر', selfBreathing:'واش كتنفس عادي؟', notAssessed:'ما تقيماتش', desc:'وصف شنو واقع ليك ولا لشي واحد آخر…', situation:'الحالة اللي قلتي (ماشي تشخيص)', report:'ملخص للإسعاف', reportInfo:'قرا الملخص للي جاوبك أو عطيه للإسعاف. ما تأخرش العيطة باش توجد الملخص.', reportPrivacy:'الملف يقدر يكون فيه الموقع ومعلومات حساسة. عطيه غير للإسعاف.', download:'حمّل PDF', reportError:'ما قدرناش نجيبو الملخص. عاود بلا ما تأخر العيطة.', reportBusy:'كنوجدو…', callNo:'ما تسجلاتش', callYes:'تسجلات', circumstances:'شنو وقع', steps:'المراحل المؤكدة فالهضرة (ماشي دليل على التنفيذ)', editSubject:'حدد شكون', confirmChange:'تبديل الشخص غادي يحيد الملاحظات القديمة. نكملو؟', time:'وقت التقرير', startTime:'بداية الجلسة', readReport:'شوف الملخص', finishHint:'حمّل الملخص قبل ما تسالي إلا بغيتي تحتافظ به.'}
 }
 const ids=['arret_cardiaque','etouffement','hemorragie','brulure','inconscience','avc']
 const emergency = [{number:'141',fr:'SAMU',ar:'الإسعاف الطبي',darija:'SAMU'}, {number:'15',fr:'Protection civile',ar:'الوقاية المدنية',darija:'الوقاية المدنية'}, {number:'112',fr:'Urgence mobile',ar:'طوارئ الهاتف المحمول',darija:'طوارئ الهاتف'}]
@@ -44,6 +49,8 @@ function App(){
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [report,setReport]=useState(null)
+  const [reportBusy,setReportBusy]=useState(false), [reportError,setReportError]=useState('')
+  const reportRequest=useRef(null)
   const [obs,setObs]=useState({victim:'inconnu',consciousness:'inconnu',breathing_normal:'inconnu',circumstances:''})
   const [landmark,setLandmark]=useState('')
   const [recording,setRecording]=useState(false)
@@ -51,7 +58,8 @@ function App(){
   const audioRequest=useRef(null), recordingLock=useRef(false)
   const local={fr:{listen:'Écouter la réponse',voiceEmpty:'Aucune parole détectée. Réessayez.',gpsWaiting:'Recherche de la position…',gpsDenied:'Position non disponible. Indiquez un repère.',audioFailed:'Appuyez sur Écouter pour entendre la réponse.',voiceStart:'Parler à MedAI',protocolNotice:'Prototype de secours — suivre le régulateur.'},ar:{listen:'استمع للإجابة',voiceEmpty:'لم يتم التعرف على كلام. حاول مجددًا.',gpsWaiting:'جارٍ تحديد الموقع…',gpsDenied:'الموقع غير متاح. اذكر علامة قريبة.',audioFailed:'اضغط للاستماع.',voiceStart:'تحدث إلى MedAI',protocolNotice:'نموذج أولي — اتبع المجيب.'},darija:{listen:'سمع الجواب',voiceEmpty:'ما تسمع حتى كلام. عاود جرب.',gpsWaiting:'كنقلبو على الموقع…',gpsDenied:'الموقع ما متاحش. قول علامة قريبة.',audioFailed:'ضغط باش تسمع الجواب.',voiceStart:'هضر مع MedAI',protocolNotice:'نموذج جامعي — تبع تعليمات المجيب.'}}[lang]
   const recorder=useRef(null), timer=useRef(null), stream=useRef(null)
-  const t={...labels[lang],...conversationLabels[lang]}
+  const c=careCopy[lang]
+  const t={...labels[lang],...conversationLabels[lang],input:c.desc,report:c.report}
   const nav=sidebarLabels(lang)
   function refreshArchives(){setArchiveRefresh(value=>value+1)}
   useEffect(()=>{let live=true;if(!account){setArchives([]);return}accountRequest('/history').then(items=>{if(live)setArchives(items)}).catch(()=>{});return()=>{live=false}},[account?.email,s?.revision,archiveRefresh])
@@ -118,7 +126,55 @@ function App(){
     await serverAudio()
   }
   async function toggleMetronome(){if(!voiceEnabledRef.current)return;if(metronome){setMetronome(false);return}try{audioContext.current??=new AudioContext();await audioContext.current.resume();setMetronome(true)}catch{setError(t.unavailable)}}
-  function reportText(r){return [t.report, '—', t.situation+': '+(r.scenario_reported?t.situations[ids.indexOf(r.scenario_reported)]:t.unknown), t.victim+': '+({adulte:t.adult,enfant:t.child,nourrisson:t.baby,inconnu:t.unknown}[r.victim]||t.unknown), t.conscious+': '+({oui:t.yes,non:t.no,inconnu:t.unknown}[r.consciousness_reported]), t.breathing+': '+({oui:t.yes,non:t.no,inconnu:t.unknown}[r.breathing_normal_reported]), t.confirmCall+': '+(r.call_confirmed?t.yes:t.no), t.landmark+': '+(r.location_reported?.landmark||t.unknown), 'GPS: '+(r.location_reported?.latitude!=null?r.location_reported.latitude+', '+r.location_reported.longitude:t.unknown), r.circumstances_reported, 'UTC: '+r.started_at].filter(Boolean).join('\n')}
+  function reportText(r){
+    const value=v=>({oui:t.yes,non:t.no,inconnu:c.unknown,adulte:t.adult,enfant:t.child,nourrisson:t.baby}[v]||c.unknown)
+    return [
+      c.report,c.reportInfo,'—',
+      c.subject+': '+(c[r.subject]||c.unknown),
+      c.situation+': '+(r.scenario_reported?t.situations[ids.indexOf(r.scenario_reported)]:c.unknown),
+      c.age+': '+value(r.victim),
+      t.conscious+': '+(r.subject==='other'?value(r.consciousness_reported):c.notAssessed),
+      t.breathing+': '+value(r.breathing_normal_reported),
+      t.confirmCall+': '+(r.call_confirmed?c.callYes:c.callNo),
+      t.landmark+': '+(r.location_reported?.landmark||c.unknown),
+      ({fr:'GPS de l’appareil (à vérifier)',ar:'موقع الجهاز (تحقق منه)',darija:'موقع الجهاز (تأكد منو)'}[lang])+': '+(r.location_reported?.latitude!=null?r.location_reported.latitude+', '+r.location_reported.longitude:c.unknown),
+      c.circumstances+': '+(r.circumstances_reported||c.unknown),
+      c.steps+': '+(r.confirmed_steps?.length||0),
+      c.startTime+' (UTC): '+r.started_at,
+    ].join('\n')
+  }
+  useEffect(()=>{
+    // Aucune lecture de bilan ancien après changement de session/révision.
+    setReport(null);setReportError('');reportRequest.current?.abort()
+  },[s?.session_id,s?.revision])
+  useEffect(()=>()=>reportRequest.current?.abort(),[])
+  async function fetchReport(pdf=false){
+    if(!s||reportBusy)return
+    setReportBusy(true);setReportError('')
+    const control=new AbortController();reportRequest.current=control
+    try{
+      const path='/v1/sessions/'+s.session_id+'/bilan'+(pdf?'/pdf?revision='+s.revision:'')
+      const result=await fetch(path,{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:control.signal})
+      if(!result.ok)throw Error()
+      if(pdf){
+        if(!result.headers.get('content-type')?.includes('application/pdf'))throw Error()
+        const blob=await result.blob()
+        if(control.signal.aborted)return
+        const url=URL.createObjectURL(blob), link=document.createElement('a')
+        link.href=url;link.download='MedAI-bilan.pdf';document.body.appendChild(link);link.click();link.remove()
+        setTimeout(()=>URL.revokeObjectURL(url),10000)
+      }else{
+        const data=await result.json()
+        if(!control.signal.aborted)setReport(data)
+      }
+    }catch{if(!control.signal.aborted)setReportError(c.reportError)}
+    finally{if(reportRequest.current===control)setReportBusy(false)}
+  }
+  function chooseSubject(value){
+    if(!s||busy||recording)return
+    if(s.subject!=='unknown'&&s.subject!==value&&!window.confirm(c.confirmChange))return
+    turn('subject',value)
+  }
 
   useEffect(()=>()=>{clearTimeout(timer.current);stream.current?.getTracks().forEach(track=>track.stop())},[])
   useEffect(()=>{
@@ -157,7 +213,7 @@ function App(){
   async function turn(kind,value=''){
     if(!s||sending.current||recordingLock.current)return
     clearApprovedPlayback()
-    const spoken=kind==='scenario'?t.situations[ids.indexOf(value)]:kind==='answer'?s.choices.find(c=>c.id===value)?.label:kind==='call_confirm'?t.confirmCall:kind==='repeat'?t.repeat:value
+    const spoken=kind==='subject'?c[value]:kind==='scenario'?t.situations[ids.indexOf(value)]:kind==='answer'?s.choices.find(c=>c.id===value)?.label:kind==='call_confirm'?t.confirmCall:kind==='repeat'?t.repeat:value
     await perform(async()=>{
       append('user',spoken||value)
       if(kind==='text')setText('')
@@ -222,7 +278,7 @@ function App(){
     <div className="shell">
     <header className="app-header">
       {account&&<button className="mobile-menu" onClick={()=>setSidebarOpen(true)} aria-label={nav.open}>☰</button>}
-      <div className="brand">{!account&&<span className="brand-mark" aria-hidden="true">✚</span>}<div><strong>{account?voiceCopy.home:'MedAI'}</strong><small>{t.sub}</small></div></div>
+      <div className="brand">{!account&&<img className="brand-mark medai-logo" src="/medai-192.png" alt="" aria-hidden="true"/>}<div><strong>{account?voiceCopy.home:'MedAI'}</strong><small>{t.sub}</small></div></div>
       <div className="header-actions">
         <label className="language"><span>{t.language}</span><select value={lang} onChange={e=>{clearApprovedPlayback();setLang(e.target.value)}} disabled={!!s||busy}><option value="fr">Français</option><option value="ar">العربية</option><option value="darija">الدارجة</option></select></label>
         <div className="voice-preference" role="group" aria-label={voiceCopy.label}><span className="voice-label">{voiceCopy.label}</span><div className="voice-segments"><button aria-pressed={!voiceEnabled} onClick={()=>changeVoice(false)}>{voiceCopy.text}</button><button aria-pressed={voiceEnabled} onClick={()=>changeVoice(true)} title={voiceCopy.source}>◖)) {voiceCopy.voice}</button></div></div>
@@ -234,7 +290,7 @@ function App(){
       <section className="emergency" aria-label={t.call}><div className="emergency-heading"><span aria-hidden="true">!</span><div><h2>{t.call}</h2><p>{t.loud}</p></div></div><div className="numbers">{emergency.map(e=><a key={e.number} href={'tel:'+e.number}><strong>{e.number}</strong><small>{e[lang]}</small></a>)}</div>{s&&<button className="call-confirm" disabled={busy||recording||s.call_confirmed} onClick={()=>turn('call_confirm')}>{s.call_confirmed?'✓ '+t.callDone:t.confirmCall}</button>}</section>
       {error&&<p className="error" role="alert">{error}</p>}
       {historyWarning&&<p className="history-warning" role="status">{a.failed}</p>}
-      {account&&selectedArchive&&!s?<ArchiveView key={selectedArchive} lang={lang} id={selectedArchive} onClose={()=>setSelectedArchive(null)} onHistoryChanged={refreshArchives}/>:!s?<section className="welcome"><div className="welcome-top"><span className="welcome-mark" aria-hidden="true">✚</span><h1>{voiceCopy.welcome}</h1><p className="welcome-copy">{t.hint}</p></div>
+      {account&&selectedArchive&&!s?<ArchiveView key={selectedArchive} lang={lang} id={selectedArchive} onClose={()=>setSelectedArchive(null)} onHistoryChanged={refreshArchives}/>:!s?<section className="welcome"><div className="welcome-top"><img className="welcome-mark medai-logo" src="/medai-192.png" alt="" aria-hidden="true"/><h1>{voiceCopy.welcome}</h1><p className="welcome-copy">{t.hint}</p></div>
       <form className="composer landing-composer" onSubmit={e=>{e.preventDefault();if(text.trim())start(text)}}><textarea value={text} onChange={e=>setText(e.target.value)} placeholder={t.input} aria-label={t.input} maxLength={1000} disabled={busy} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();if(text.trim())start(text)}}}/><div><div className="composer-actions"><button type="button" className="secondary" disabled={busy} onClick={()=>start()}>{account?t.start:a.guest}</button><button type="button" className="voice-action" disabled={busy||!health?.asr_model_ready} onClick={()=>start('',true)}>🎙 {local.voiceStart}</button></div><button className="primary" disabled={busy||!text.trim()}>{busy?t.waiting:t.send} ↑</button></div></form>
 </section>:<>
       <div className="session-layout">
@@ -242,7 +298,7 @@ function App(){
         <div className="chat-head"><div><h2>{t.conversation}</h2><small>{t.session} · {t.sub}</small></div><span className={'state '+s.mode}>{s.protocol?'Fiche '+s.protocol.version:'Prototype'}</span></div>
         <div className="chat-history" role="log" aria-live="polite" aria-label={t.conversation} ref={chatHistory}>
           {history.map((m,i)=><article key={m.id} className={'chat-turn '+m.role}>
-            {m.role==='assistant'&&<span className="avatar" aria-hidden="true">✚</span>}
+            {m.role==='assistant'&&<img className="avatar medai-logo" src="/medai-192.png" alt="" aria-hidden="true"/>}
             <div className="turn-body"><div className="turn-name">{m.role==='user'?t.you:t.assistant}</div>
             {m.protocol&&(i!==history.length-1||!s.protocol||m.protocol.digest!==s.protocol.digest||m.protocol.step_id!==s.protocol.step_id)?<details className="bubble archived"><summary>{t.history}</summary><p>{m.content}</p></details>:<div className="bubble">{m.content}</div>}
             {m.role==='assistant'&&Number.isFinite(m.responseMs)&&i===history.length-1&&<small className="response-time" aria-label={lang==='fr'?'Temps de traitement':'مدة المعالجة'}>{(m.responseMs/1000).toLocaleString(lang==='fr'?'fr-FR':'ar-MA',{maximumFractionDigits:2})} s</small>}
@@ -251,9 +307,11 @@ function App(){
           {busy&&<div className="thinking" role="status">{t.thinking}</div>}
         </div>
         <div className="chat-bottom">{voiceEnabled&&(!s.protocol||s.protocol.has_audio)&&<button className="listen-button" disabled={busy||recording} onClick={()=>speakReply()}>◖)) {local.listen}</button>}{voiceEnabled&&audioNotice&&<small className="muted" role="status">{s.protocol&&!s.protocol.has_audio?voiceCopy.signedOnly:voiceCopy.audioUnavailable}</small>}
-        {!s.protocol&&!s.observation_question&&<details className="scenario-picker" ><summary>{s.scenario&&!s.scenario_confirmed?t.suggestion:t.situation}</summary>
+        {!s.protocol&&!s.observation_question&&!s.subject_question&&!s.subject_confirmation&&<details className="scenario-picker" ><summary>{s.scenario&&!s.scenario_confirmed?t.suggestion:t.situation}</summary>
         <div className="scenario-grid">{(s.scenario_options||ids.map((id,i)=>({id,label:t.situations[i]}))).map(o=><button className={s.scenario===o.id?'scenario selected':'scenario'} key={o.id} disabled={busy||recording} onClick={()=>turn('scenario',o.id)}>{o.label}</button>)}</div></details>}
         {s.guidance_available&&!s.guidance_confirmation&&<button className="primary start-guidance" disabled={busy||recording} onClick={()=>turn('scenario',s.scenario)}>{lang==='fr'?'Démarrer le guidage':lang==='ar'?'ابدأ الإرشاد':'بدا التوجيه'}</button>}
+        {s.subject_question&&!s.subject_confirmation&&<div className="choices subject-choices">{s.subject_options.map(o=><button key={o.id} className="secondary" disabled={busy||recording} onClick={()=>chooseSubject(o.id)}>{o.label}</button>)}</div>}
+        {s.subject_confirmation&&<div className="choices">{[t.yes,t.no].map(value=><button key={value} className="secondary" disabled={busy||recording} onClick={()=>turn('text',value)}>{value}</button>)}</div>}
         {s.guidance_confirmation&&<div className="choices observation-choices">{[t.yes,t.no].map(value=><button key={value} className="secondary" disabled={busy||recording} onClick={()=>turn('text',value)}>{value}</button>)}</div>}
         {s.observation_question&&!s.guidance_confirmation&&<div className="choices observation-choices">{s.observation_options.map(c=><button key={c.id} disabled={busy||recording} className="secondary" onClick={()=>turn('text',c.label)}>{c.label}</button>)}</div>}
         {s.protocol&&<div className="step"><small>{s.protocol.fiche_id} · {s.protocol.version} · {s.protocol.step_id}{s.protocol.sources?.length>0&&<> · PDF p. {s.protocol.sources.map(r=>r.page).filter((p,i,a)=>a.indexOf(p)===i).join(', ')}</>}</small><div className="choices">{s.choices.map(c=><button key={c.id} disabled={busy||recording} className="primary" onClick={()=>turn('answer',c.id)}>{c.label}</button>)}<button className="secondary" disabled={busy||recording} onClick={()=>turn('repeat')}>{t.repeat}</button>{voiceEnabled&&s.protocol.metronome_bpm&&<button className="secondary" onClick={toggleMetronome}>{metronome?'■':'▶'} Métronome</button>}</div></div>}
@@ -261,12 +319,24 @@ function App(){
         </div>
       </section>
       <aside className="session-sidebar" aria-label={t.actions}>
-      <section className="panel"><h2>{t.situationNote}</h2><div className="fields"><label>{t.victim}<select value={obs.victim} onChange={e=>setObs({...obs,victim:e.target.value})}>{[['inconnu',t.unknown],['adulte',t.adult],['enfant',t.child],['nourrisson',t.baby]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>{[['consciousness',t.conscious],['breathing_normal',t.breathing]].map(([key,label])=><label key={key}>{label}<select value={obs[key]} onChange={e=>setObs({...obs,[key]:e.target.value})}><option value="inconnu">{t.unknown}</option><option value="oui">{t.yes}</option><option value="non">{t.no}</option></select></label>)}</div><label>{t.input}<input value={obs.circumstances} maxLength={250} onChange={e=>setObs({...obs,circumstances:e.target.value})}/></label><button className="secondary" disabled={busy||recording} onClick={saveObs}>{t.save}</button></section>
+      <section className="panel"><h2>{t.situationNote}</h2><div className="subject-card"><span>{c.subject}</span><strong>{c[s.subject]||c.unknown}</strong>{!s.subject_confirmation&&<details><summary>{c.editSubject}</summary><div className="subject-controls">{["self","other","unknown"].map(role=><button type="button" key={role} className="secondary" disabled={busy||recording||s.subject===role} onClick={()=>chooseSubject(role)}>{c[role]}</button>)}</div></details>}</div><div className="fields"><label>{c.age}<select value={obs.victim} onChange={e=>setObs({...obs,victim:e.target.value})}>{[['inconnu',t.unknown],['adulte',t.adult],['enfant',t.child],...(s.subject==='self'?[]:[['nourrisson',t.baby]])].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>{[...(s.subject==='other'?[['consciousness',t.conscious]]:[]),['breathing_normal',s.subject==='self'?c.selfBreathing:t.breathing]].map(([key,label])=><label key={key}>{label}<select value={obs[key]} onChange={e=>setObs({...obs,[key]:e.target.value})}><option value="inconnu">{t.unknown}</option><option value="oui">{t.yes}</option><option value="non">{t.no}</option></select></label>)}</div><label>{t.input}<input value={obs.circumstances} maxLength={250} onChange={e=>setObs({...obs,circumstances:e.target.value})}/></label><button className="secondary" disabled={busy||recording} onClick={saveObs}>{t.save}</button></section>
       <section className="panel"><div className="panel-top"><h2>{t.gps}</h2><button className="secondary" disabled={busy||recording} onClick={gps}>{voiceCopy.locate}</button></div>{s.location&&<p className="position">{s.location.latitude!=null?Number(s.location.latitude).toFixed(5)+', '+Number(s.location.longitude).toFixed(5):''} {s.location.landmark}</p>}{gpsStatus&&<small className="muted" role="status">{gpsStatus}</small>}<form className="position-form" onSubmit={e=>{e.preventDefault();savePosition()}}><input aria-label={t.landmark} placeholder={t.landmark} value={landmark} maxLength={250} onChange={e=>setLandmark(e.target.value)}/><button className="secondary" disabled={busy||recording||!landmark.trim()}>{t.save}</button></form></section>
-      <section className="panel"><div className="panel-top"><h2>{t.report}</h2><button className="secondary" disabled={busy||recording} onClick={()=>perform(async()=>setReport(await request('/sessions/'+s.session_id+'/bilan')))}>{voiceCopy.showReport}</button></div>{report&&<><pre>{reportText(report)}</pre><button className="secondary" onClick={()=>navigator.clipboard.writeText(reportText(report)).catch(()=>setError(t.unavailable))}>{t.copy}</button></>}</section>
+      <section className="panel report-panel" aria-label={c.report}>
+        <div className="report-heading"><img src="/medai-192.png" alt="" className="report-logo"/><h2>{c.report}</h2></div>
+        <p className="muted">{c.reportInfo}</p>
+        {report&&<pre className="report-preview">{reportText(report)}</pre>}
+        <div className="report-actions">
+          <button className="secondary" disabled={busy||recording||reportBusy} onClick={()=>report?setReport(null):fetchReport()}>{report?(lang==='fr'?'Masquer':lang==='ar'?'إخفاء':'خبي'):c.readReport}</button>
+          {report&&<button className="secondary" onClick={()=>navigator.clipboard.writeText(reportText(report)).catch(()=>setReportError(c.reportError))}>{t.copy}</button>}
+          <button className="primary report-download" disabled={busy||recording||reportBusy} onClick={()=>fetchReport(true)}>{reportBusy?c.reportBusy:c.download}</button>
+        </div>
+        {reportError&&<p className="report-error" role="alert">{reportError}</p>}
+        <small className="muted">{c.reportPrivacy}</small>
+      </section>
+      <p className="muted finish-hint">{c.finishHint}</p>
       <button className="finish" onClick={close} disabled={busy||recording}>{t.finish}</button>
       </aside></div></>}
-    </main><footer>MedAI 3.2.0 · ENSA Tanger</footer>
+    </main><footer>MedAI 3.3.0 · ENSA Tanger</footer>
   </div></div>
 }
 export default App

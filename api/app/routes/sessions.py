@@ -2,13 +2,13 @@ from uuid import uuid4, UUID
 from time import perf_counter
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Header, Request
 from app.schemas.agent import StartSession, Turn, SessionState, Position, Observations
-from app.agent.graph import now, public_view, reset_guidance
+from app.agent.graph import now, public_view, reset_guidance, question_text, relevant_fields
 from app.services.session_store import SessionMissing, RevisionConflict
 from app.services.bilan_service import bilan
 from app.services.classifier import redact, SCENARIOS
 from app.routes.accounts import account, require_action, account_token
 from app.services.accounts import token_hash
-from app.templates.messages import LABELS, OBS_LABELS, QUESTIONS
+from app.templates.messages import LABELS, OBS_LABELS, SUBJECT_LABELS
 
 router = APIRouter(prefix="/v1")
 
@@ -84,7 +84,7 @@ def verified_view(request, s):
     if s.mode in ("guidance", "blocked") and s.scenario_confirmed:
         from app.guardrails.protocols import digest
         try:
-            candidate = request.app.state.registry.find(s.scenario, s.victim, s.language)
+            candidate = request.app.state.registry.find(s.scenario, s.victim, s.language, s.subject)
             if candidate and candidate.applicable(s) and (s.mode == "blocked" or digest(candidate) == s.protocol_digest):
                 protocol = candidate
         except Exception:
@@ -110,6 +110,8 @@ def message(session_id: str, body: Turn, request: Request, tasks: BackgroundTask
         value = body.value
         if body.kind == "scenario":
             value = LABELS[s.language][SCENARIOS.index(value)]
+        elif body.kind == "subject":
+            value = SUBJECT_LABELS[s.language][body.value]
         elif body.kind not in ("text", "answer"):
             value = {"call_confirm":"[Appel déclaré]", "repeat":"[Répéter]"}.get(body.kind, body.kind)
         try:
@@ -137,8 +139,10 @@ def observe(session_id: str, body: Observations, request: Request, token: str = 
         # Toute modification du bilan impose une nouvelle sélection explicite.
         reset_guidance(s)
         s.scenario_confirmed = False
-    s.victim, s.consciousness, s.breathing_normal = body.victim, body.consciousness, body.breathing_normal
-    s.reported_fields = ["victim", "consciousness", "breathing_normal"]
+    if s.subject == "self" and body.victim == "nourrisson":
+        raise HTTPException(422, "Catégorie incompatible avec une auto-déclaration")
+    s.victim, s.consciousness, s.breathing_normal = body.victim, body.consciousness if s.subject == "other" else "inconnu", body.breathing_normal
+    s.reported_fields = list(relevant_fields(s))
     s.unanswered_fields = []
     s.triage_retries = 0
     s.pending_observation = None
@@ -148,8 +152,8 @@ def observe(session_id: str, body: Observations, request: Request, token: str = 
     view = verified_view(request, s)
     if s.history_owner:
         # Ne conserver ni la localisation, ni les circonstances du formulaire.
-        summary = " / ".join(QUESTIONS[s.language][key] + " " + OBS_LABELS[s.language][getattr(s, key)]
-                            for key in ("victim", "consciousness", "breathing_normal"))
+        summary = " / ".join(question_text(s,key) + " " + OBS_LABELS[s.language][getattr(s,key)]
+                            for key in relevant_fields(s))
         try:
             view["history_saved"] = bool(s.history_token_digest) and request.app.state.accounts.archive_turn(s, summary, view)
         except Exception:
@@ -159,6 +163,18 @@ def observe(session_id: str, body: Observations, request: Request, token: str = 
 @router.get("/sessions/{session_id}/bilan")
 def get_bilan(session_id: str, request: Request, token: str = Depends(access)):
     return bilan(session(request, session_id, token))
+
+@router.get("/sessions/{session_id}/bilan/pdf")
+def get_bilan_pdf(session_id: str, request: Request, revision: int, token: str = Depends(access)):
+    # Un instantané du bilan courant, à la demande. Aucun stockage ni envoi.
+    from fastapi.responses import Response
+    from app.services.bilan_pdf import render_bilan
+    s = session(request, session_id, token)
+    check_revision(s, revision)
+    content = render_bilan(bilan(s), s.language)
+    return Response(content, media_type="application/pdf", headers={
+        "Content-Disposition": 'attachment; filename="MedAI-bilan.pdf"',
+        "Cache-Control": "no-store", "Pragma":"no-cache"})
 
 @router.delete("/sessions/{session_id}", status_code=204)
 def close(session_id: str, request: Request, token: str = Depends(access)):

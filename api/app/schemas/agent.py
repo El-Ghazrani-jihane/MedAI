@@ -6,6 +6,7 @@ Language = Literal["fr", "ar", "darija"]
 Scenario = Literal["arret_cardiaque", "etouffement", "hemorragie", "brulure", "inconscience", "avc"]
 Victim = Literal["adulte", "enfant", "nourrisson", "inconnu"]
 Answer = Literal["oui", "non", "inconnu"]
+Subject = Literal["self", "other", "unknown"]
 
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -15,14 +16,16 @@ class StartSession(StrictModel):
     save_history: bool = False
 
 class Turn(StrictModel):
-    kind: Literal["text", "scenario", "answer", "repeat", "call_confirm"]
+    kind: Literal["text", "scenario", "answer", "subject", "repeat", "call_confirm"]
     value: str = Field(default="", max_length=1000)
     input_source: Literal["text", "voice"] = "text"
     revision: int = Field(ge=0)
     @model_validator(mode="after")
     def check(self):
-        if self.kind in ("text", "scenario", "answer") and not self.value:
+        if self.kind in ("text", "scenario", "answer", "subject") and not self.value:
             raise ValueError("Une valeur est requise")
+        if self.kind == "subject" and self.value not in ("self", "other", "unknown"):
+            raise ValueError("Personne concernée invalide")
         if self.kind in ("repeat", "call_confirm") and self.value:
             raise ValueError("Ce bouton n'accepte aucune valeur")
         return self
@@ -55,6 +58,9 @@ class SessionState(StrictModel):
     revision: int = 0
     history_owner: str | None = None
     history_token_digest: str | None = None
+    subject: Subject = "unknown"
+    subject_answered: bool = False
+    pending_subject: Subject | None = None
     triage: bool = False
     triage_seen: bool = False
     triage_retries: int = Field(default=0, ge=0, le=2)

@@ -38,7 +38,7 @@ def approved_audio(session_id: str, request: Request, revision: int | None = Non
         from app.routes.sessions import check_revision
         check_revision(s, revision)
     try:
-        p = request.app.state.registry.find(s.scenario, s.victim, s.language) if s.scenario_confirmed and s.mode == "guidance" and not s.pending_guidance else None
+        p = request.app.state.registry.find(s.scenario, s.victim, s.language, s.subject) if s.scenario_confirmed and s.mode == "guidance" and not s.pending_guidance else None
         if not p or not p.applicable(s) or digest(p) != s.protocol_digest or not s.step_id:
             raise ValueError()
         ref = p.step(s.step_id).audio[s.language]

@@ -64,11 +64,11 @@ export default function Accounts({lang,onAccount,onClose,initialMode='login'}){
     finally{setBusy(false)}
   }
   return <main className="auth-screen" dir={lang==='fr'?'ltr':'rtl'} lang={lang==='fr'?'fr':'ar'}>
-    <div className="auth-visual" aria-hidden="true"><div className="auth-visual-brand"><span className="brand-mark">✚</span> MedAI</div><div className="auth-art"><span>✚</span></div><div className="auth-visual-copy"><strong>{u.welcome}</strong><small>{u.secure}</small></div></div>
+    <div className="auth-visual" aria-hidden="true"><div className="auth-visual-brand"><img className="brand-mark medai-logo" src="/medai-192.png" alt="" aria-hidden="true"/> MedAI</div><div className="auth-art"><img src="/medai-512.png" alt="" /></div><div className="auth-visual-copy"><strong>{u.welcome}</strong><small>{u.secure}</small></div></div>
     <section className="auth-content" aria-label={t.account}>
       <button className="auth-back" type="button" disabled={busy} onClick={onClose}>← {u.back}</button>
       <div className="auth-form-wrap">
-        <div className="auth-brand"><span className="brand-mark">✚</span><strong>MedAI</strong></div>
+        <div className="auth-brand"><img className="brand-mark medai-logo" src="/medai-192.png" alt="" aria-hidden="true"/><strong>MedAI</strong></div>
         <h1>{mode==='register'?t.registerTitle:t.loginTitle}</h1>
         <p className="auth-intro">{mode==='register'?u.registerIntro:u.loginIntro}</p>
         {error&&<p className="error" role="alert">{error}</p>}

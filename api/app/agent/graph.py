@@ -7,7 +7,8 @@ from app.schemas.agent import SessionState, Turn
 from app.guardrails.protocols import Protocol, digest
 from app.services.classifier import SCENARIOS, normalized, redact
 import re
-from app.services.triage_nlp import urgent_intent, explicit_observation, wants_guidance
+from app.services.triage_nlp import urgent_intent, explicit_observation, wants_guidance, detect_subject, subject_answer, self_observation, mixed_subjects
+from app.templates.messages import SUBJECT_LABELS, SUBJECT_QUESTION, SELF_QUESTIONS, NEUTRAL_QUESTIONS, SELF_SUGGESTED, SELF_CRITICAL, SELF_BLOCKED, ROLE_CHANGED
 from app.templates.messages import MESSAGES, EMERGENCY, LABELS, QUESTIONS, OBS_LABELS, SUGGESTED, OBS_NOTICE, REPORT_PREFIX, CONFIRMATION, OBSERVATION_ALIASES, CHAT_INTRO, UNCLEAR_ANSWER, CLASSIFICATION_FALLBACK, VOICE_CONFIRM, VOICE_RETRY, URGENT_ACK, UNKNOWN_ACK, TRIAGE_RETRY, TRIAGE_SKIP, TRIAGE_DONE, CRITICAL_REPORT, GUIDANCE_OFFER, GUIDANCE_START, GUIDANCE_CHOICE
 
 def now():
@@ -27,23 +28,50 @@ def reset_guidance(s):
     s.pending_observation = None
     s.pending_guidance = None
 
+def subject_question(s: SessionState):
+    return s.subject == "unknown" and not s.subject_answered and (s.scenario_confirmed or s.triage or s.pending_subject is not None)
+
+
+def question_text(s: SessionState, field):
+    questions = SELF_QUESTIONS if s.subject == "self" else NEUTRAL_QUESTIONS if s.subject == "unknown" else QUESTIONS
+    return questions[s.language][field]
+
+
 def observation_question(s: SessionState):
-    if s.mode != "blocked" or not (s.scenario_confirmed or s.triage):
+    if s.mode != "blocked" or not (s.scenario_confirmed or s.triage) or subject_question(s) or s.pending_subject:
         return None
-    order = ("consciousness", "breathing_normal", "victim") if s.triage else ("victim", "consciousness", "breathing_normal")
+    if s.subject == "self":
+        order = ("breathing_normal", "victim") if s.triage else ("victim", "breathing_normal")
+    elif s.subject == "unknown":
+        # Après « je ne sais pas », recueillir uniquement des faits neutres.
+        order = ("victim", "breathing_normal")
+    else:
+        order = ("consciousness", "breathing_normal", "victim") if s.triage else ("victim", "consciousness", "breathing_normal")
     return next((key for key in order
                  if key not in s.reported_fields and key not in s.unanswered_fields and getattr(s, key) == "inconnu"), None)
 
+
+def relevant_fields(s):
+    return ("victim", "breathing_normal") if s.subject != "other" else ("victim", "consciousness", "breathing_normal")
+
+
 def observation_choices(s: SessionState, key: str):
-    values = ("adulte", "enfant", "nourrisson", "inconnu") if key == "victim" else ("oui", "non", "inconnu")
+    values = (("adulte", "enfant", "inconnu") if s.subject == "self" else ("adulte", "enfant", "nourrisson", "inconnu")) if key == "victim" else ("oui", "non", "inconnu")
     return [{"id": value, "label": OBS_LABELS[s.language][value]} for value in values]
 
 def observation_answer(s: SessionState, key: str, text: str):
     # Réponses courtes et non ambiguës uniquement, jamais une déduction clinique.
     n = " ".join(normalized(text).split())
+    detected = detect_subject(text)
+    if detected and s.subject != "unknown" and detected != s.subject:
+        return None
+    if s.subject == "self" and key == "consciousness":
+        return None
     for choice in observation_choices(s, key):
         value = choice["id"]
-        accepted = {value, *(OBS_LABELS[lang][value] for lang in OBS_LABELS), *OBSERVATION_ALIASES.get(key, {}).get(value, ())}
+        accepted = {value, *(OBS_LABELS[lang][value] for lang in OBS_LABELS)}
+        if s.subject == "other":
+            accepted.update(OBSERVATION_ALIASES.get(key, {}).get(value, ()))
         if n in {" ".join(normalized(a).split()) for a in accepted}:
             return value
     # Entités déclarées explicitement. N'infère jamais un âge, une respiration
@@ -54,9 +82,9 @@ def observation_answer(s: SessionState, key: str, text: str):
             if any(re.search(r"\b" + re.escape(text_key(term)) + r"\b", n) for term in terms):
                 hits.append(value)
         # Une hésitation ou une négation n'est pas une déclaration de groupe.
-        if len(hits) == 1 and not re.search(r"\b(peut etre|pas|ou|incertain|doute|probablement|لا|ولا)\b", n):
+        if len(hits) == 1 and not (s.subject == "self" and hits[0] == "nourrisson") and not re.search(r"\b(peut etre|pas|ou|incertain|doute|probablement|لا|ولا)\b", n):
             return hits[0]
-    return explicit_observation(key, text)
+    return self_observation(key,text) if s.subject == "self" else explicit_observation(key, text) if s.subject == "other" else None
 
 def text_key(text):
     return " ".join(normalized(text).split())
@@ -73,7 +101,7 @@ def public_view(s: SessionState, protocol: Protocol | None = None):
         message += "\n\n" + CHAT_INTRO[s.language]
     choices = []
     ref = None
-    if s.mode == "guidance" and protocol is not None and s.step_id:
+    if s.mode == "guidance" and protocol is not None and s.step_id and s.pending_subject is None:
         step = protocol.step(s.step_id)
         message = step.text[s.language]
         choices = [{"id": c.id, "label": c.labels[s.language]} for c in step.choices]
@@ -86,7 +114,12 @@ def public_view(s: SessionState, protocol: Protocol | None = None):
     available = bool(protocol and s.mode == "blocked" and s.scenario_confirmed and protocol.applicable(s))
     pending = s.pending_guidance if protocol and s.pending_guidance and s.pending_guidance.get("digest") == digest(protocol) else None
     question = observation_question(s)
-    if pending and pending["kind"] == "start":
+    asking_subject = subject_question(s)
+    if s.pending_subject is not None:
+        message = VOICE_CONFIRM[s.language].format(answer=SUBJECT_LABELS[s.language][s.pending_subject])
+    elif asking_subject:
+        message = (URGENT_ACK if s.classification == "distress" else UNKNOWN_ACK)[s.language] + SUBJECT_QUESTION[s.language]
+    elif pending and pending["kind"] == "start":
         message = GUIDANCE_START[s.language]
     elif pending and pending["kind"] == "choice" and ref:
         choice = next((c for c in protocol.step(s.step_id).choices if c.id == pending.get("choice_id")), None)
@@ -99,32 +132,36 @@ def public_view(s: SessionState, protocol: Protocol | None = None):
         if s.pending_observation and s.pending_observation.get("key") == question:
             message = VOICE_CONFIRM[s.language].format(answer=OBS_LABELS[s.language][s.pending_observation["value"]])
         else:
-            message = QUESTIONS[s.language][question]
+            message = question_text(s, question)
             if s.triage and not s.reported_fields and not s.unanswered_fields:
                 message = (URGENT_ACK if s.classification == "distress" else UNKNOWN_ACK)[s.language] + message
             elif s.triage and (s.consciousness == "non" or s.breathing_normal == "non"):
-                message = CRITICAL_REPORT[s.language] + message
+                message = (SELF_CRITICAL if s.subject == "self" else CRITICAL_REPORT)[s.language] + message
     elif available:
         message = GUIDANCE_OFFER[s.language]
     elif s.mode == "blocked" and (s.scenario_confirmed or s.triage):
         # Synthèse déterministe des réponses déclarées, pas de diagnostic.
         lines = [REPORT_PREFIX[s.language]]
-        for key in ("victim", "consciousness", "breathing_normal"):
-            lines.append(QUESTIONS[s.language][key] + " " + OBS_LABELS[s.language][getattr(s, key)])
-        message = "\n".join(lines + ["", TRIAGE_DONE[s.language] if s.triage else MESSAGES[s.language]["blocked"]])
+        for key in relevant_fields(s):
+            lines.append(question_text(s,key) + " " + OBS_LABELS[s.language][getattr(s, key)])
+        message = "\n".join(lines + ["", SELF_BLOCKED[s.language] if s.subject == "self" else TRIAGE_DONE[s.language] if s.triage else MESSAGES[s.language]["blocked"]])
     elif s.mode == "clarify" and s.scenario and not s.scenario_confirmed:
-        message = SUGGESTED[s.language].format(scenario=LABELS[s.language][SCENARIOS.index(s.scenario)])
+        message = (SELF_SUGGESTED if s.subject == "self" else SUGGESTED)[s.language].format(scenario=LABELS[s.language][SCENARIOS.index(s.scenario)])
     elif s.mode == "clarify" and s.classification in ("timeout", "busy", "unavailable"):
         message = CLASSIFICATION_FALLBACK[s.language]
     if s.mode in ("clarify", "welcome") and s.reported_fields:
         lines = [REPORT_PREFIX[s.language]] + [
-            QUESTIONS[s.language][key] + " " + OBS_LABELS[s.language][getattr(s,key)]
-            for key in s.reported_fields]
+            question_text(s,key) + " " + OBS_LABELS[s.language][getattr(s,key)]
+            for key in s.reported_fields if key in relevant_fields(s)]
         message = "\n".join(lines + ["", message])
     return {"session_id": s.id, "revision": s.revision, "language": s.language,
             "mode": s.mode if s.mode != "guidance" or ref else "blocked",
             "message": message, "choices": choices, "protocol": ref,
             "observation_question": question,
+            "subject": s.subject, "subject_question": asking_subject,
+            "subject_confirmation": s.pending_subject is not None,
+            "subject_options": ([{"id": v, "label": SUBJECT_LABELS[s.language][v]} for v in ("self","other","unknown")] if asking_subject and s.pending_subject is None else []),
+            "subject_answered": s.subject_answered,
             "voice_confirmation": bool(s.pending_observation),
             "urgent_triage": s.triage, "guidance_available": available, "guidance_confirmation": bool(pending),
             "observation_options": ([{"id": v, "label": OBS_LABELS[s.language][v]} for v in ("oui","non")] if s.pending_observation else observation_choices(s, question) if question else []),
@@ -151,7 +188,7 @@ def build_graph(classifier, registry):
         s.triage_retries = 0
         # Deux observations déclarées peuvent orienter la recherche, sans diagnostic.
         # Toujours proposer et demander une confirmation, jamais déclencher une fiche.
-        if s.triage and not observation_question(s) and s.consciousness == "non" and s.breathing_normal == "non":
+        if s.subject == "other" and s.triage and not observation_question(s) and s.consciousness == "non" and s.breathing_normal == "non":
             s.triage = False
             s.scenario = "arret_cardiaque"
             s.scenario_confirmed = False
@@ -167,6 +204,29 @@ def build_graph(classifier, registry):
         if key in s.unanswered_fields:
             s.unanswered_fields.remove(key)
 
+    def set_subject(s, subject):
+        # Une nouvelle personne ne doit jamais hériter des observations ou
+        # des étapes d'une autre. Une première précision conserve le scénario.
+        changed = s.subject != subject
+        previous_known = s.subject != "unknown" or s.subject_answered
+        s.pending_subject = None
+        if changed:
+            reset_guidance(s)
+            s.victim = s.consciousness = s.breathing_normal = "inconnu"
+            s.reported_fields = []
+            s.unanswered_fields = []
+            s.confirmed_steps = []
+            s.triage_retries = 0
+            if previous_known:
+                s.scenario = None
+                s.scenario_confirmed = False
+                s.circumstances = ""
+                s.triage = True
+            s.mode = "blocked" if s.scenario_confirmed or s.triage else "welcome"
+        s.subject = subject
+        s.subject_answered = True
+        return changed and previous_known
+
     def route(state):
         s = state["session"].model_copy(deep=True)
         t = state["turn"]
@@ -174,7 +234,53 @@ def build_graph(classifier, registry):
             s.call_confirmed = True
             s.called_at = s.called_at or now()
             return {"session": s, "route": "resolve"}
+        if t.kind == "subject":
+            changed = set_subject(s,t.value)
+            return {"session":s, "route":"resolve" if s.scenario_confirmed else "report",
+                    "response_prefix":ROLE_CHANGED[s.language] if changed else ""}
         if t.kind == "text":
+            if s.pending_subject is not None:
+                confirmation = explicit_confirmation(t.value)
+                if confirmation == "oui":
+                    changed = set_subject(s,s.pending_subject)
+                    return {"session":s,"route":"resolve" if s.scenario_confirmed else "report","response_prefix":ROLE_CHANGED[s.language] if changed else ""}
+                if confirmation == "non":
+                    s.pending_subject = None
+                    return {"session":s,"route":"report"}
+                s.pending_subject = None
+            declared = subject_answer(t.value)
+            detected = detect_subject(t.value)
+            if mixed_subjects(t.value):
+                changed = set_subject(s,"unknown")
+                begin_triage(s,t.value,"unknown")
+                s.subject_answered=False
+                s.circumstances=redact(t.value)[:250]
+                return {"session":s,"route":"report","response_prefix":ROLE_CHANGED[s.language] if changed else ""}
+            if subject_question(s) or declared in ("self","other"):
+                value = declared or detected
+                if value is None:
+                    # Une réponse ambiguë ne doit pas devenir un geste.
+                    return {"session":s,"route":"report"}
+                if t.input_source == "voice":
+                    s.pending_subject = value
+                    return {"session":s,"route":"report"}
+                changed = set_subject(s,value)
+                if declared is not None:
+                    return {"session":s,"route":"resolve" if s.scenario_confirmed else "report","response_prefix":ROLE_CHANGED[s.language] if changed else ""}
+                # Une description complète peut préciser à la fois la personne
+                # et un nouveau scénario (pas seulement répondre à la question).
+                s.circumstances=redact(t.value)[:250]
+            if s.subject == "unknown" and not s.subject_answered and detected and t.input_source == "text":
+                set_subject(s,detected)
+            elif detected and s.subject != "unknown" and s.subject != detected:
+                # Changement de sujet apparent : aucun geste ni transfert
+                # automatique des données ; demander une nouvelle déclaration.
+                set_subject(s,"unknown")
+                s.subject_answered=False
+                s.triage=True
+                s.mode="blocked"
+                s.circumstances=redact(t.value)[:250]
+                return {"session":s,"route":"report","response_prefix":ROLE_CHANGED[s.language]}
             if s.pending_guidance or s.mode == "guidance" or wants_guidance(t.value):
                 return {"session": s, "route": "resolve"}
             if s.pending_observation:
@@ -207,7 +313,7 @@ def build_graph(classifier, registry):
                     return {"session": s, "route": "report"}
                 record_observation(s, question, answer)
                 return {"session": s, "route": after_observation(s)}
-            if question and s.triage and t.input_source == "text":
+            if question and s.triage and s.subject == "other" and t.input_source == "text":
                 # Une autre observation explicitement formulée reste utile, sans
                 # transformer la réponse à la mauvaise question en oui/non.
                 other = next(((field, explicit_observation(field,t.value)) for field in
@@ -282,8 +388,12 @@ def build_graph(classifier, registry):
         s, t = state["session"], state["turn"]
         if not s.scenario_confirmed or not s.scenario:
             return {"protocol": None}
+        if s.subject == "unknown" or s.pending_subject is not None:
+            reset_guidance(s)
+            s.mode = "blocked"
+            return {"session":s,"protocol":None}
         try:
-            protocol = registry.find(s.scenario, s.victim, s.language)
+            protocol = registry.find(s.scenario, s.victim, s.language, s.subject)
         except Exception:
             protocol = None
         if protocol is None or not protocol.applicable(s):

@@ -14,17 +14,17 @@ try {
     $Ready = $false
     for ($i=0; $i -lt 45; $i++) {
         try {
-            $Page = Invoke-WebRequest -UseBasicParsing "$Base/?v=3.2.0" -Headers @{"Cache-Control"="no-cache"} -TimeoutSec 5
+            $Page = Invoke-WebRequest -UseBasicParsing "$Base/?v=3.3.0" -Headers @{"Cache-Control"="no-cache"} -TimeoutSec 5
             $Health = Invoke-RestMethod "$Base/v1/health" -TimeoutSec 8
-            if ($Page.Content -match 'name="medai-build" content="3\.2\.0"' -and $Health.version -eq "3.2.0" -and $Health.redis -and $Health.qdrant.status -eq "ok") {
+            if ($Page.Content -match 'name="medai-build" content="3\.3\.0"' -and $Health.version -eq "3.3.0" -and $Health.redis -and $Health.qdrant.status -eq "ok") {
                 $Ready = $true
                 break
             }
         } catch {}
         Start-Sleep -Seconds 2
     }
-    if (!$Ready) { throw "Interface ou API 3.2.0 non disponible. Verifiez git branch, docker compose ps et logs api frontend." }
-    Write-Host "Frontend et API 3.2.0 : OK."
+    if (!$Ready) { throw "Interface ou API 3.3.0 non disponible. Verifiez git branch, docker compose ps et logs api frontend." }
+    Write-Host "Frontend et API 3.3.0 : OK."
     Write-Host "Qdrant : $($Health.qdrant.documentary_points) points documentaires ; Redis : OK."
     # Un appel anonyme ne peut pas recuperer un compte : verifie que la route de compte existe.
     try {
@@ -74,6 +74,22 @@ try {
     } finally {
         Invoke-RestMethod "$Base/v1/sessions/$($Session.session_id)" -Headers $Headers -Method Delete | Out-Null
     }
-    Write-Host "Ouvrez http://127.0.0.1:5173/ et faites Ctrl+F5. Le pied de page doit indiquer MedAI 3.2.0."
+    # Auto-secours et export PDF : donnees de simulation, aucun fichier conserve.
+    $Session = Invoke-RestMethod "$Base/v1/sessions" -Method Post -ContentType "application/json" -Body '{"language":"fr"}'
+    $Headers = @{Authorization = "Bearer " + $Session.token}
+    $TempFile = [IO.Path]::GetTempFileName()
+    try {
+        $Body = @{kind="text";value="Je me suis brule la main";revision=$Session.revision} | ConvertTo-Json
+        $Result = Invoke-RestMethod "$Base/v1/sessions/$($Session.session_id)/messages" -Method Post -Headers $Headers -ContentType "application/json" -Body $Body
+        if ($Result.subject -ne "self" -or $Result.scenario -ne "brulure" -or $Result.protocol) { throw "Auto-secours non conforme." }
+        Invoke-WebRequest -UseBasicParsing "$Base/v1/sessions/$($Session.session_id)/bilan/pdf?revision=$($Result.revision)" -Headers $Headers -OutFile $TempFile
+        $Bytes = [IO.File]::ReadAllBytes($TempFile)
+        if ($Bytes.Length -lt 5 -or [Text.Encoding]::ASCII.GetString($Bytes,0,5) -ne "%PDF-") { throw "Export PDF non conforme." }
+        Write-Host "Auto-secours et telechargement PDF : OK."
+    } finally {
+        Remove-Item $TempFile -ErrorAction SilentlyContinue
+        Invoke-RestMethod "$Base/v1/sessions/$($Session.session_id)" -Headers $Headers -Method Delete | Out-Null
+    }
+    Write-Host "Ouvrez http://127.0.0.1:5173/ et faites Ctrl+F5. Le pied de page doit indiquer MedAI 3.3.0."
     Write-Host "Ne pas relancer les embeddings ou supprimer les volumes."
 } finally { Pop-Location }

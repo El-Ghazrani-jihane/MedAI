@@ -66,7 +66,7 @@ class Protocol(StrictModel):
     fiche_id: str = Field(pattern=ID)
     version: str = Field(pattern=ID)
     scenario: Scenario
-    audience: Literal["grand_public"]
+    audience: Literal["grand_public", "grand_public_auto_secours"]
     victim_group: Literal["adulte", "enfant", "nourrisson"]
     status: Literal["validated"]
     clinical_use: Literal[True]
@@ -99,7 +99,8 @@ class Protocol(StrictModel):
         return self
 
     def applicable(self, state: SessionState) -> bool:
-        return (state.victim == self.victim_group and state.scenario == self.scenario
+        return (state.pending_subject is None and state.subject == ("self" if self.audience == "grand_public_auto_secours" else "other")
+                and state.victim == self.victim_group and state.scenario == self.scenario
                 and state.consciousness in self.entry_conditions.consciousness
                 and state.breathing_normal in self.entry_conditions.breathing_normal)
 
@@ -146,12 +147,12 @@ def verify_sources(db, protocol: Protocol) -> None:
                     or p.get("source_sha256") != ref.source_sha256 or p.get("page") != ref.page):
                 raise ValueError("Référence documentaire absente ou incohérente")
 
-def exact_matches(db, scenario: Scenario, victim: Victim):
+def exact_matches(db, scenario: Scenario, victim: Victim, audience="grand_public"):
     from app.services import qdrant_service as q
     if victim == "inconnu" or not db.collection_exists(q.PROTOCOLS):
         return []
     filters = q.models.Filter(must=[q.filter_keyword("scenario", scenario),
-        q.filter_keyword("audience", "grand_public"), q.filter_keyword("victim_group", victim),
+        q.filter_keyword("audience", audience), q.filter_keyword("victim_group", victim),
         q.filter_keyword("status", "validated"),
         q.models.FieldCondition(key="clinical_use", match=q.models.MatchValue(value=True))])
     hits, _ = db.scroll(q.PROTOCOLS, scroll_filter=filters, limit=2, with_payload=True, with_vectors=False)
@@ -161,8 +162,11 @@ class Registry:
     def __init__(self, db, directory: Path, trusted_keys: Path):
         self.db, self.directory, self.trusted_keys = db, directory, trusted_keys
 
-    def find(self, scenario: Scenario, victim: Victim, language: Language) -> Protocol | None:
-        matches = exact_matches(self.db, scenario, victim)
+    def find(self, scenario: Scenario, victim: Victim, language: Language, subject="other") -> Protocol | None:
+        if subject not in ("self","other"):
+            return None
+        audience = "grand_public_auto_secours" if subject == "self" else "grand_public"
+        matches = exact_matches(self.db, scenario, victim, audience)
         if len(matches) != 1:
             return None
         hit = matches[0]
@@ -174,7 +178,7 @@ class Registry:
         try:
             protocol = verify_file(path, self.trusted_keys)
             if (protocol.fiche_id != fiche or protocol.version != version or str(hit.id) != point_id(fiche, version)
-                or protocol.scenario != scenario or protocol.victim_group != victim
+                or protocol.scenario != scenario or protocol.victim_group != victim or protocol.audience != audience
                 or digest(protocol) != p.get("digest") or language not in protocol.steps[0].text):
                 return None
             verify_sources(self.db, protocol)
@@ -192,7 +196,7 @@ def publish(db, path: Path, directory: Path, trusted_keys: Path) -> str:
     verify_sources(db, protocol)
     q.ensure_collection(db, q.PROTOCOLS)
     pid = point_id(protocol.fiche_id, protocol.version)
-    existing = exact_matches(db, protocol.scenario, protocol.victim_group)
+    existing = exact_matches(db, protocol.scenario, protocol.victim_group, protocol.audience)
     if any(str(hit.id) != pid or (hit.payload or {}).get("digest") != digest(protocol) for hit in existing):
         raise ValueError("Une autre version active existe ; retrait supervisé nécessaire")
     db.upsert(q.PROTOCOLS, [q.models.PointStruct(id=pid, vector={}, payload={

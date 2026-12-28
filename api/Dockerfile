@@ -6,7 +6,7 @@ FROM python:3.12-slim
 WORKDIR /app
 
 # TTS local : aucune API cloud ni poids supplémentaires.
-RUN apt-get update && apt-get install -y --no-install-recommends espeak-ng && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends espeak-ng fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
 
 # Installer les dépendances
 COPY requirements.txt .

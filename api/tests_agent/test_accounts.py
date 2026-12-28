@@ -209,6 +209,10 @@ class AccountTests(unittest.TestCase):
             state,path,h=self.begin(self.client,language=lang)
             state=self.say(self.client,path,h,state,"Simulation")
             state=self.say(self.client,path,h,state,confirm)
+            self.assertTrue(state["subject_question"])
+            q=self.client.post(path+"/messages",headers=h,json={"kind":"subject","value":"other","revision":state["revision"]})
+            self.assertEqual(q.status_code,200)
+            state=q.json()
             for answer in answers:
                 state=self.say(self.client,path,h,state,answer)
             self.assertIsNone(state["observation_question"])

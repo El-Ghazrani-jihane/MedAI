@@ -8,7 +8,7 @@ export function sidebarLabels(lang){return words[lang]}
 export default function Sidebar({lang,account,items,active,disabled,onNew,onHistory,onLogout,saveHistory,onPreference,open,onClose,archiveId}){
   const t=words[lang],a=accountLabels(lang)
   return <aside className={'nav-sidebar '+(open?'sidebar-open':'')} aria-label={t.menu}>
-    <div className="sidebar-brand"><span className="brand-mark" aria-hidden="true">✚</span><div><strong>MedAI</strong><small>ENSA Tanger</small></div><button className="sidebar-close" onClick={onClose} aria-label={t.close}>×</button></div>
+    <div className="sidebar-brand"><img className="brand-mark medai-logo" src="/medai-192.png" alt="" aria-hidden="true"/><div><strong>MedAI</strong><small>ENSA Tanger</small></div><button className="sidebar-close" onClick={onClose} aria-label={t.close}>×</button></div>
     <button className="new-conversation" onClick={onNew} disabled={disabled}><span aria-hidden="true">＋</span>{active?t.newActive:t.new}</button>
     {active&&<div className="current-thread"><span className="live-dot" aria-hidden="true"/>{t.current}</div>}
     <div className="recent-heading">{t.recent}</div>

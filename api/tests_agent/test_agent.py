@@ -84,7 +84,8 @@ class AgentTests(unittest.TestCase):
             self.s = r.json()
         return r
 
-    def adult(self):
+    def adult(self, subject="other"):
+        self.assertEqual(self.turn("subject",subject).status_code,200)
         r = self.client.post(self.path + "/observations", headers=self.headers, json={"victim": "adulte", "revision": self.s["revision"]})
         self.assertEqual(r.status_code, 200)
         self.s = self.client.get(self.path, headers=self.headers).json()
@@ -112,6 +113,8 @@ class AgentTests(unittest.TestCase):
                 self.assertFalse(self.s["scenario_confirmed"])
                 self.assertIn("arret_cardiaque", [o["id"] for o in self.s["scenario_options"]])
                 self.turn("scenario", "arret_cardiaque")
+                self.assertTrue(self.s["subject_question"])
+                self.turn("subject","other")
                 for field, reply in zip(("victim", "consciousness", "breathing_normal"), replies):
                     self.assertEqual(self.s["observation_question"], field)
                     self.assertTrue(self.s["observation_options"])
@@ -127,6 +130,7 @@ class AgentTests(unittest.TestCase):
     def test_ambiguous_answer_never_becomes_observation(self):
         self.turn("text", "Simulation")
         self.turn("scenario", "arret_cardiaque")
+        self.turn("subject","other")
         self.assertEqual(self.s["observation_question"], "victim")
         self.turn("text", "Je ne sais pas, peut-être enfant ou adulte")
         self.assertEqual(self.s["victim"], "inconnu")
@@ -203,6 +207,33 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(self.s["message"],"Simulation technique B.")
         self.turn("text","Terminer le test")
         self.assertEqual(self.s["mode"],"complete")
+
+    def test_role_specific_signed_selection(self):
+        witness=self.fixture()
+        own=self.fixture(fiche_id="test-auto-secours",audience="grand_public_auto_secours")
+        publish(self.db,self.write(witness),self.directory,self.keys)
+        publish(self.db,self.write(own),self.directory,self.keys)
+        self.assertIsNone(self.registry.find("arret_cardiaque","adulte","fr","unknown"))
+        self.assertEqual(self.registry.find("arret_cardiaque","adulte","fr","self").fiche_id,own.fiche_id)
+        self.assertEqual(self.registry.find("arret_cardiaque","adulte","fr","other").fiche_id,witness.fiche_id)
+        self.adult("self")
+        self.turn("scenario","arret_cardiaque")
+        self.assertEqual(self.s["protocol"]["fiche_id"],own.fiche_id)
+        self.turn("answer","next")
+        self.turn("subject","other")
+        self.assertIsNone(self.s["protocol"])
+        self.assertIsNone(self.s["scenario"])
+        self.assertEqual(self.s["victim"],"inconnu")
+        b=self.client.get(self.path+"/bilan",headers=self.headers).json()
+        self.assertEqual(b["confirmed_steps"],[])
+
+    def test_self_cannot_use_witness_protocol(self):
+        p=self.fixture()
+        publish(self.db,self.write(p),self.directory,self.keys)
+        self.adult("self")
+        self.turn("scenario","arret_cardiaque")
+        self.assertIsNone(self.s["protocol"])
+        self.assertFalse(self.s["guidance_available"])
 
     def test_tampered_signature_blocks(self):
         p = self.fixture()

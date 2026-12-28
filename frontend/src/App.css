@@ -68,3 +68,24 @@ footer{text-align:center;color:#819397;font-size:11px;padding:16px 20px 20px;let
 @media(max-width:1000px){.workspace{grid-template-columns:minmax(0,1fr)}.nav-sidebar{display:none;position:fixed;z-index:30;inset-block:0;inset-inline-start:0;width:min(320px,86vw);height:100dvh}.nav-sidebar.sidebar-open{display:flex}.sidebar-backdrop{display:block;position:fixed;inset:0;background:#102b36a0;z-index:29}.sidebar-close{display:block;margin-inline-start:auto;background:transparent;color:#e7f4ee;font-size:23px}.mobile-menu{display:block;background:#edf4f2;color:var(--teal-dark);border-radius:9px;font-size:20px;padding:5px 10px}.app-header{justify-content:flex-start}.header-actions{margin-inline-start:auto}}
 @media(max-width:740px){.app-header{position:relative;flex-wrap:wrap;gap:10px;padding:12px 14px}.brand{flex:1}.brand small{font-size:10px}.header-actions{width:100%;justify-content:flex-start;margin:0;gap:9px}.guest-actions{margin-inline-start:auto;gap:6px}.guest-actions button{padding:8px 9px;min-height:35px;font-size:12px}.shell>main{padding:12px}.emergency{padding:12px;gap:10px}.emergency-heading{min-width:100%;flex:1}.numbers{width:100%;flex-wrap:nowrap}.numbers a{flex:1;min-width:0;padding:8px 4px}.numbers small{font-size:9px;white-space:normal;text-align:center}.call-confirm{width:100%;margin-top:2px}.welcome{margin:45px auto 35px;gap:22px}.welcome-copy{font-size:13px}.composer-actions{gap:6px;flex:1}.landing-composer{padding:12px}.landing-composer>div{flex-wrap:wrap}.session-layout{grid-template-columns:minmax(0,1fr);margin-top:12px}.chat{min-height:0}.chat-history{height:clamp(250px,40vh,450px);padding:16px 12px}.chat-head,.chat-bottom{padding:12px}.session-sidebar{grid-template-columns:minmax(0,1fr)}.auth-screen{grid-template-columns:1fr}.auth-visual{display:none}.auth-content{min-height:100dvh;padding:18px 23px 35px}.auth-back{margin-bottom:22px}.auth-form-wrap{margin:0 auto auto;padding-top:16px}.auth-form-wrap h1{font-size:31px}.archive-view{margin:14px auto;padding:15px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
+
+/* Une identité commune : bulle de conversation et signal, sans croix. */
+.medai-logo{object-fit:contain;display:block;flex:none;background:transparent!important;padding:0!important;box-shadow:none!important}
+.auth-art>img{display:block;width:73%;height:auto;filter:drop-shadow(0 16px 35px #063c3c85)}
+.welcome-mark.medai-logo{width:72px;height:72px;border-radius:19px}
+.chat-turn .avatar.medai-logo{width:33px;height:33px;border-radius:9px}
+.subject-card{display:grid;gap:4px;background:#f0f6f4;border:1px solid #dce8e5;border-radius:11px;padding:10px 12px}
+.subject-card>span{font-size:11px;color:var(--muted);font-weight:600}
+.subject-card>strong{font-size:14px;color:var(--teal-dark)}
+.subject-card details{font-size:11px;color:var(--teal-dark)}
+.subject-controls{display:grid;gap:5px;margin-top:8px}
+.subject-controls button{min-height:36px}
+.subject-choices .secondary{background:#edf7f3;border-color:#a9d0c5}
+.report-panel{border-top:3px solid var(--teal)}
+.report-heading{display:flex;align-items:center;gap:9px}
+.report-logo{width:29px;height:29px;border-radius:7px}
+.report-actions{display:flex;flex-wrap:wrap;gap:6px}
+.report-actions .report-download{width:100%;min-height:42px;font-size:13px}
+.report-preview{background:#f7faf9;border:1px solid var(--line);border-radius:9px;padding:11px;max-height:310px;overflow:auto}
+.report-error{color:var(--red);font-size:12px}
+.finish-hint{padding-inline:3px}

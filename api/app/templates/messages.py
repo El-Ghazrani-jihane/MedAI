@@ -91,9 +91,9 @@ OBSERVATION_ALIASES = {
     },
 }
 CHAT_INTRO = {
-    "fr": "Bonjour, je suis MedAI. Décrivez la situation avec vos propres mots. Je vous poserai des questions et préparerai un bilan pour les secours. En cas d'urgence, appelez-les maintenant.",
-    "ar": "مرحبًا، أنا MedAI. صف الحالة بكلماتك. سأطرح عليك أسئلة وأعد ملخصًا للطوارئ. في حالة طارئة اتصل بهم الآن.",
-    "darija": "سلام، أنا MedAI. وصف ليا الحالة بكلامك. غادي نسولك ونوجد ملخص للإسعاف. إلا كانت حالة طارئة عيط ليهم دابا.",
+    "fr": "Bonjour, je suis MedAI. Décrivez ce qui vous arrive ou ce qui arrive à une autre personne, avec vos propres mots. Je vous poserai des questions et préparerai un bilan pour les secours. En cas d'urgence, appelez-les maintenant.",
+    "ar": "مرحبًا، أنا MedAI. صف ما يحدث لك أو لشخص آخر بكلماتك. سأطرح عليك أسئلة وأعد ملخصًا للطوارئ. في حالة طارئة اتصل بهم الآن.",
+    "darija": "سلام، أنا MedAI. وصف ليا شنو واقع ليك ولا لشي واحد آخر بكلامك. غادي نسولك ونوجد ملخص للإسعاف. إلا كانت حالة طارئة عيط ليهم دابا.",
 }
 
 UNCLEAR_ANSWER = {
@@ -168,4 +168,46 @@ GUIDANCE_CHOICE = {
     "fr": "Choix entendu : « {answer} ». Confirmez par oui ou non.",
     "ar": "سمعت الخيار « {answer} ». أكد بنعم أو لا.",
     "darija": "سمعت الاختيار « {answer} ». أكد بآه ولا لا.",
+}
+
+
+SUBJECT_LABELS = {
+    "fr": {"self":"Moi-même", "other":"Une autre personne", "unknown":"Je ne sais pas"},
+    "ar": {"self":"أنا المصاب", "other":"شخص آخر", "unknown":"لا أعرف"},
+    "darija": {"self":"أنا", "other":"شي واحد آخر", "unknown":"ما عارفش"},
+}
+SUBJECT_QUESTION = {
+    "fr": "Cette situation vous concerne-t-elle vous-même ou une autre personne ? Vous pouvez répondre « moi-même » ou « une autre personne ».",
+    "ar": "هل الحالة تخصك أنت أم شخصًا آخر؟ يمكنك الإجابة: أنا المصاب أو شخص آخر.",
+    "darija": "هاد الحالة فيك نتا ولا فشي واحد آخر؟ جاوب: أنا ولا شي واحد آخر.",
+}
+SELF_QUESTIONS = {
+    "fr": {"victim":"Êtes-vous adulte ou enfant ?", "breathing_normal":"Respirez-vous normalement ?"},
+    "ar": {"victim":"هل أنت بالغ أم طفل؟", "breathing_normal":"هل تتنفس بشكل طبيعي؟"},
+    "darija": {"victim":"واش نتا كبير ولا طفل؟", "breathing_normal":"واش كتنفس عادي؟"},
+}
+NEUTRAL_QUESTIONS = {
+    "fr": {"victim":"Quel est le groupe d’âge de la personne concernée, si connu ?", "consciousness":"Une réponse aux sollicitations a-t-elle été observée ?", "breathing_normal":"La respiration est-elle déclarée normale ?"},
+    "ar": {"victim":"ما الفئة العمرية للشخص المعني إن عُرفت؟", "consciousness":"هل لوحظت استجابة؟", "breathing_normal":"هل أُبلغ عن تنفس طبيعي؟"},
+    "darija": {"victim":"شنو العمر ديال الشخص المعني إلا كان معروف؟", "consciousness":"واش تلاحظ شي تجاوب؟", "breathing_normal":"واش النفس عادي على حساب المعلومات؟"},
+}
+SELF_SUGGESTED = {
+    "fr":"Situation possible : {scenario}. Est-ce bien ce que vous signalez pour vous-même ? Répondez oui ou non.",
+    "ar":"الحالة المحتملة: {scenario}. هل هذا ما تبلغ عنه بشأن نفسك؟ أجب بنعم أو لا.",
+    "darija":"الحالة المحتملة: {scenario}. واش هادي هي الحالة ديالك؟ جاوب آه ولا لا.",
+}
+SELF_CRITICAL = {
+    "fr":"Signalez immédiatement au régulateur les difficultés que vous ressentez. ",
+    "ar":"أخبر المجيب فورًا بالصعوبات التي تشعر بها. ",
+    "darija":"قول للإسعاف دابا الصعوبات اللي كتحس بها. ",
+}
+SELF_BLOCKED = {
+    "fr":"Communiquez vos observations aux secours. Je ne dispose pas ici d’une fiche approuvée applicable à l’auto-secours ; suivez le régulateur.",
+    "ar":"انقل ما تشعر به للطوارئ. لا توجد بطاقة معتمدة ملائمة للإسعاف الذاتي هنا؛ اتبع المجيب.",
+    "darija":"قول للإسعاف شنو كتحس به. ما كايناش بطاقة مصادق عليها مناسبة للإسعاف ديالك هنا؛ تبع تعليماتهم.",
+}
+ROLE_CHANGED = {
+    "fr":"Pour éviter de mélanger deux personnes, je réinitialise les observations. ",
+    "ar":"لتجنب خلط معلومات شخصين، سأعيد ضبط الملاحظات. ",
+    "darija":"باش ما نخلطوش معلومات جوج أشخاص، غادي نعاود الملاحظات من الأول. ",
 }
