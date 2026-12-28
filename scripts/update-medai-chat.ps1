@@ -14,17 +14,17 @@ try {
     $Ready = $false
     for ($i=0; $i -lt 45; $i++) {
         try {
-            $Page = Invoke-WebRequest -UseBasicParsing "$Base/?v=3.3.1" -Headers @{"Cache-Control"="no-cache"} -TimeoutSec 5
+            $Page = Invoke-WebRequest -UseBasicParsing "$Base/?v=3.4.0" -Headers @{"Cache-Control"="no-cache"} -TimeoutSec 5
             $Health = Invoke-RestMethod "$Base/v1/health" -TimeoutSec 8
-            if ($Page.Content -match 'name="medai-build" content="3\.3\.1"' -and $Health.version -eq "3.3.1" -and $Health.redis -and $Health.qdrant.status -eq "ok") {
+            if ($Page.Content -match 'name="medai-build" content="3\.4\.0"' -and $Health.version -eq "3.4.0" -and $Health.redis -and $Health.qdrant.status -eq "ok") {
                 $Ready = $true
                 break
             }
         } catch {}
         Start-Sleep -Seconds 2
     }
-    if (!$Ready) { throw "Interface ou API 3.3.1 non disponible. Verifiez git branch, docker compose ps et logs api frontend." }
-    Write-Host "Frontend et API 3.3.1 : OK."
+    if (!$Ready) { throw "Interface ou API 3.4.0 non disponible. Verifiez git branch, docker compose ps et logs api frontend." }
+    Write-Host "Frontend et API 3.4.0 : OK."
     Write-Host "Qdrant : $($Health.qdrant.documentary_points) points documentaires ; Redis : OK."
     # Un appel anonyme ne peut pas recuperer un compte : verifie que la route de compte existe.
     try {
@@ -90,6 +90,6 @@ try {
         Remove-Item $TempFile -ErrorAction SilentlyContinue
         Invoke-RestMethod "$Base/v1/sessions/$($Session.session_id)" -Headers $Headers -Method Delete | Out-Null
     }
-    Write-Host "Ouvrez http://127.0.0.1:5173/ et faites Ctrl+F5. Le pied de page doit indiquer MedAI 3.3.1."
+    Write-Host "Ouvrez http://127.0.0.1:5173/ et faites Ctrl+F5. Le pied de page doit indiquer MedAI 3.4.0."
     Write-Host "Ne pas relancer les embeddings ou supprimer les volumes."
 } finally { Pop-Location }

@@ -29,6 +29,7 @@ services:
       - ./data/audio/approuves:/data/audio/approuves:ro
       - ./data/config:/data/config:ro
       - whisper_model:/models/whisper:ro
+      - report_keys:/var/lib/medai-private
     tmpfs:
       - /tmp
     restart: unless-stopped
@@ -203,6 +204,7 @@ services:
 
 volumes:
   postgres_data:
+  report_keys:
   qdrant_data:
   redis_data:
   bge_model:

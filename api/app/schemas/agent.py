@@ -56,6 +56,7 @@ class SessionState(StrictModel):
     created_at: str
     language: Language
     revision: int = 0
+    conversation_title: str | None = Field(default=None, max_length=120)
     history_owner: str | None = None
     history_token_digest: str | None = None
     subject: Subject = "unknown"

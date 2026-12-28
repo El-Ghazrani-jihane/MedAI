@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     API_HOST: str = "0.0.0.0"
     API_PORT: int = 8000
 
+    REPORT_KEY_PATH: str = "/var/lib/medai-private/report.key"
     METRICS_ENABLED: bool = False
     SESSION_TTL_SECONDS: int = 1800
     OLLAMA_TIMEOUT_SECONDS: float = 20.0

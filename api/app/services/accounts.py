@@ -7,12 +7,12 @@ from threading import Lock
 from uuid import uuid4
 
 from sqlalchemy import (Column, DateTime, ForeignKey, Integer, MetaData, String, Table,
-                        Text, UniqueConstraint, delete, insert, select, update)
+                        Text, LargeBinary, UniqueConstraint, delete, insert, select, update, literal, union_all)
 from sqlalchemy.exc import IntegrityError
 
 from app.services.classifier import redact
-from app.templates.messages import LABELS
-from app.services.classifier import SCENARIOS
+from app.services.conversation_titles import FALLBACK, legacy_title
+from app.services.report_crypto import load_key, encrypt_pdf, decrypt_pdf
 
 metadata = MetaData()
 users = Table("medai_accounts", metadata,
@@ -36,13 +36,28 @@ messages = Table("medai_conversation_messages", metadata,
                  Column("role", String(12), nullable=False),
                  Column("content", Text, nullable=False))
 
-# Uniquement les événements de téléchargement, jamais les PDF ni leur contenu.
+# Table de titres séparée : migration additive, sans changer les anciennes tables.
+conversation_titles = Table("medai_conversation_titles", metadata,
+                            Column("conversation_id", ForeignKey("medai_conversations.id", ondelete="CASCADE"), primary_key=True),
+                            Column("title", String(120), nullable=False))
+
+# Les anciennes entrées ne contenaient que des métadonnées.
+
 report_downloads = Table("medai_report_downloads", metadata,
                          Column("id", String(36), primary_key=True),
                          Column("owner_id", ForeignKey("medai_accounts.id", ondelete="CASCADE"), nullable=False, index=True),
                          Column("filename", String(80), nullable=False),
                          Column("downloaded_at", DateTime(timezone=True), nullable=False),
                          UniqueConstraint("owner_id", "filename", name="uq_medai_report_download"))
+
+# Nouveau stockage : chaque export a son propre ID, même si le titre est identique.
+# Le contenu est chiffré avec une clé stockée dans un volume API distinct.
+saved_reports = Table("medai_saved_reports", metadata,
+                      Column("id", String(36), primary_key=True),
+                      Column("owner_id", ForeignKey("medai_accounts.id", ondelete="CASCADE"), nullable=False, index=True),
+                      Column("filename", String(180), nullable=False),
+                      Column("downloaded_at", DateTime(timezone=True), nullable=False),
+                      Column("encrypted_pdf", LargeBinary, nullable=False))
 
 AUTH_HOURS = 24
 ARCHIVE_LIMIT = 200
@@ -69,8 +84,11 @@ class DuplicateAccount(Exception): pass
 class InvalidCredentials(Exception): pass
 
 class AccountStore:
-    def __init__(self, engine):
+    def __init__(self, engine, report_key_path=None):
         self.engine = engine
+        from app.config import settings
+        self.report_key_path = report_key_path or settings.REPORT_KEY_PATH
+        self._key_lock = Lock()
         self._initialized = False
         self._lock = Lock()
 
@@ -131,6 +149,7 @@ class AccountStore:
         with self.engine.begin() as conn:
             conn.execute(insert(conversations).values(id=state.id, owner_id=owner_id, language=state.language,
                                                        created_at=now, updated_at=now))
+            conn.execute(insert(conversation_titles).values(conversation_id=state.id, title=state.conversation_title or FALLBACK[state.language]))
             conn.execute(insert(messages).values(conversation_id=state.id, sequence=0, role="assistant",
                                                   content=view["message"]))
 
@@ -155,6 +174,10 @@ class AccountStore:
                 conversations.c.owner_id == state.history_owner).values(updated_at=utcnow(), scenario=state.scenario))
             if not changed.rowcount:
                 return False  # Une archive supprimée ne doit pas réapparaître.
+            if state.conversation_title:
+                result = conn.execute(update(conversation_titles).where(conversation_titles.c.conversation_id == state.id).values(title=state.conversation_title))
+                if not result.rowcount:
+                    conn.execute(insert(conversation_titles).values(conversation_id=state.id, title=state.conversation_title))
             base = 2 * state.revision - 1
             conn.execute(insert(messages), [
                 {"conversation_id":state.id,"sequence":base,"role":"user","content":placeholder if clinical else redact(user_message)[:1000]},
@@ -165,27 +188,37 @@ class AccountStore:
     def list(self, owner):
         self.ensure()
         with self.engine.connect() as conn:
-            rows = conn.execute(select(conversations).where(conversations.c.owner_id == owner)
+            rows = conn.execute(select(conversations, conversation_titles.c.title)
+                                .outerjoin(conversation_titles, conversations.c.id == conversation_titles.c.conversation_id)
+                                .where(conversations.c.owner_id == owner)
                                 .order_by(conversations.c.updated_at.desc()).limit(100)).mappings().all()
-        return [self._summary(row) for row in rows]
+            missing = [row["id"] for row in rows if not row["title"]]
+            texts = {sid:[] for sid in missing}
+            if missing:
+                for turn in conn.execute(select(messages.c.conversation_id,messages.c.content)
+                                        .where(messages.c.conversation_id.in_(missing),messages.c.role=="user",messages.c.sequence<=80)
+                                        .order_by(messages.c.sequence)).mappings():
+                    texts[turn["conversation_id"]].append(turn["content"])
+        return [self._summary(row,texts.get(row["id"],[])) for row in rows]
 
     @staticmethod
-    def _summary(row):
-        scenario = row["scenario"]
-        title = LABELS[row["language"]][SCENARIOS.index(scenario)] if scenario in SCENARIOS else {"fr":"Conversation MedAI","ar":"محادثة MedAI","darija":"محادثة MedAI"}[row["language"]]
+    def _summary(row, texts=()):
+        title = row["title"] or legacy_title(row["language"],row["scenario"],texts)
         return {"id":row["id"], "title":title,"language":row["language"],
                 "created_at":row["created_at"].isoformat(),"updated_at":row["updated_at"].isoformat()}
 
     def detail(self, owner, sid):
         self.ensure()
         with self.engine.connect() as conn:
-            row = conn.execute(select(conversations).where(conversations.c.owner_id == owner,
-                                                           conversations.c.id == sid)).mappings().first()
+            row = conn.execute(select(conversations, conversation_titles.c.title)
+                               .outerjoin(conversation_titles, conversations.c.id == conversation_titles.c.conversation_id)
+                               .where(conversations.c.owner_id == owner, conversations.c.id == sid)).mappings().first()
             if not row:
                 return None
             turns = conn.execute(select(messages.c.role, messages.c.content, messages.c.sequence)
                                  .where(messages.c.conversation_id == sid).order_by(messages.c.sequence)).mappings().all()
-        return {**self._summary(row), "messages":[dict(t) for t in turns]}
+        texts=[t["content"] for t in turns if t["role"]=="user" and t["sequence"]<=80]
+        return {**self._summary(row,texts), "messages":[dict(t) for t in turns]}
 
     def remove(self, owner, sid):
         self.ensure()
@@ -196,6 +229,7 @@ class AccountStore:
             if not owned:
                 return False
             conn.execute(delete(messages).where(messages.c.conversation_id == sid))
+            conn.execute(delete(conversation_titles).where(conversation_titles.c.conversation_id == sid))
             conn.execute(delete(conversations).where(conversations.c.owner_id == owner, conversations.c.id == sid))
         return True
 
@@ -204,7 +238,7 @@ class AccountStore:
         dt = row["downloaded_at"]
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=timezone.utc)
-        return {"id":row["id"], "filename":row["filename"], "downloaded_at":dt.astimezone(timezone.utc).isoformat()}
+        return {"id":row["id"], "filename":row["filename"], "downloaded_at":dt.astimezone(timezone.utc).isoformat(), "available":bool(row.get("available", False))}
 
     def record_report_download(self, owner, filename):
         self.ensure()
@@ -224,17 +258,54 @@ class AccountStore:
             return self._report_summary(row)
         return self._report_summary(new)
 
-    def list_report_downloads(self, owner, limit, offset):
+    def _report_key(self, create=False):
+        with self._key_lock:
+            if create:
+                # Ne jamais régénérer la clé si des PDF existants en dépendent.
+                from pathlib import Path
+                if not Path(self.report_key_path).exists():
+                    with self.engine.connect() as conn:
+                        existing = conn.execute(select(saved_reports.c.id).limit(1)).first()
+                    if existing:
+                        raise ValueError("Clé des bilans absente")
+            return load_key(self.report_key_path,create=create)
+
+    def save_report_pdf(self, owner, filename, content):
+        self.ensure()
+        if not content.startswith(b"%PDF-") or len(content)>5*1024*1024:
+            raise ValueError("PDF invalide ou trop volumineux")
+        row = {"id":str(uuid4()),"owner_id":owner,"filename":filename,"downloaded_at":utcnow()}
+        encrypted = encrypt_pdf(self._report_key(create=True),content,owner,row["id"],filename)
+        with self.engine.begin() as conn:
+            conn.execute(insert(saved_reports).values(**row,encrypted_pdf=encrypted))
+        return self._report_summary({**row,"available":True})
+
+    def read_report_pdf(self, owner, identifier):
         self.ensure()
         with self.engine.connect() as conn:
-            rows = conn.execute(select(report_downloads).where(report_downloads.c.owner_id == owner)
-                                .order_by(report_downloads.c.downloaded_at.desc(), report_downloads.c.id.desc())
-                                .offset(offset).limit(limit+1)).mappings().all()
+            row = conn.execute(select(saved_reports).where(saved_reports.c.owner_id == owner,
+                                                           saved_reports.c.id == identifier)).mappings().first()
+        if row is None:
+            return None
+        content = decrypt_pdf(self._report_key(),row["encrypted_pdf"],owner,identifier,row["filename"])
+        return row["filename"],content
+
+    def list_report_downloads(self, owner, limit, offset):
+        self.ensure()
+        records=union_all(
+            select(report_downloads.c.id, report_downloads.c.filename, report_downloads.c.downloaded_at,
+                   literal(False).label("available")).where(report_downloads.c.owner_id == owner),
+            select(saved_reports.c.id, saved_reports.c.filename, saved_reports.c.downloaded_at,
+                   literal(True).label("available")).where(saved_reports.c.owner_id == owner)
+        ).subquery()
+        with self.engine.connect() as conn:
+            rows=conn.execute(select(records).order_by(records.c.downloaded_at.desc(),records.c.id.desc())
+                              .offset(offset).limit(limit+1)).mappings().all()
         return {"items":[self._report_summary(row) for row in rows[:limit]], "has_more":len(rows)>limit}
 
     def remove_report_download(self, owner, id):
         self.ensure()
         with self.engine.begin() as conn:
-            result = conn.execute(delete(report_downloads).where(report_downloads.c.owner_id == owner,
-                                                                report_downloads.c.id == id))
-        return bool(result.rowcount)
+            legacy=conn.execute(delete(report_downloads).where(report_downloads.c.owner_id==owner,report_downloads.c.id==id))
+            saved=conn.execute(delete(saved_reports).where(saved_reports.c.owner_id==owner,saved_reports.c.id==id))
+        return bool(legacy.rowcount or saved.rowcount)

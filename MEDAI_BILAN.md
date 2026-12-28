@@ -1,4 +1,4 @@
-# MedAI 3.3 — Dialogue et bilan de transmission
+# MedAI 3.4 — Dialogue et bilan de transmission
 
 ## Personne concernée
 
@@ -41,33 +41,47 @@ y compris sans compte. Le même modèle A4 et le même emblème que
 l'application sont utilisés dans toutes les langues (arabe standard pour
 les intitulés de transmission en darija). La génération est locale, sans
 service externe. Le téléchargement nécessite le jeton de la session et
-la révision courante ; la réponse interdit la mise en cache. Le PDF n'est pas
-archivé par le serveur : seul l'utilisateur choisit où le sauvegarder et
-avec qui le partager. Télécharger avant de terminer la session.
-Les données de santé et de localisation doivent rester confidentielles.
+la révision courante ; la réponse interdit la mise en cache. Télécharger
+avant de terminer la session. Les données de santé et de localisation doivent
+rester confidentielles.
 
-## Historique des bilans (3.3.1)
+## Historique des bilans et titres (3.4.0)
 
-L'icône de document avec horloge dans la barre supérieure ouvre la liste des
-téléchargements, sans fermer la conversation active ni la sidebar. Chaque
-export a un nom de fichier unique, daté en UTC ; la liste affiche la date et
-l'heure locales de la demande de téléchargement. Un navigateur ne permet pas
-de vérifier si l'utilisateur a effectivement conservé le fichier sur disque.
+L'icône de document avec horloge à droite des commandes Texte/Voix ouvre
+la liste sans fermer la conversation active ni la sidebar. Les titres sont
+construits par un vocabulaire contrôlé et les observations de la discussion,
+sans appel supplémentaire au LLM et sans recopier de nom, adresse ou
+diagnostic. Exemple : « Brûlure à la main » et
+`MedAI - Bilan - Brûlure à la main.pdf`. Les titres restent déclaratifs :
+si le contexte est insuffisant, le système reste général. Les fichiers
+identiques de nom restent distincts grâce à des identifiants internes et des
+dates de téléchargement (le navigateur peut ajouter un suffixe de doublon).
+Les anciens titres de conversation sont recalculés à partir des échanges
+utilisateurs anonymisés déjà enregistrés.
 
-Avec un compte, seuls le nom et la date sont enregistrés dans PostgreSQL
-(table `medai_report_downloads`, créée automatiquement). Cette liste est
-indépendante de l'historique des conversations et peut être supprimée entrée
-par entrée. En mode invité, elle est temporaire, limitée à l'onglet jusqu'au
-rechargement ou à la connexion. Les anciens PDF téléchargés avant cette
-version ne peuvent pas être recensés automatiquement.
+En cliquant sur « Télécharger le PDF » avec un compte, une copie exacte
+du contenu généré est également conservée dans le stockage local de MedAI.
+La copie est consultable via le nom du fichier ou l'icône œil, et peut être
+retéléchargée même après la fermeture de la session ou une reconnexion.
+Une copie chiffrée AES-256-GCM est stockée dans `medai_saved_reports`,
+séparément des anciens événements `medai_report_downloads`. La clé est
+créée dans le volume Docker privé `report_keys` (fichier avec permissions
+restreintes, non versionné). Les noms et dates nécessaires à l'historique
+restent des métadonnées SQL, protégées par l'authentification. Sauvegarder
+le volume de clé et la base de données ensemble : perdre la clé rend les
+copies illisibles. L'API vérifie le propriétaire avant toute lecture ou
+suppression, utilise une réponse sans cache et ne contacte aucun service
+externe. Ce mécanisme ne constitue pas une certification de sécurité ou
+de conformité médicale.
 
-Le PDF lui-même reste dans le dossier de téléchargements de l'appareil.
-Il n'est jamais stocké dans le journal, et la suppression d'une entrée
-n'efface pas le fichier local. Le journal ne permet pas de récupérer un PDF
-qui a été effacé du disque. Aucun nom de patient, contenu clinique, GPS ou
-identifiant de session n'y est enregistré. Si la base de données est
-indisponible, le téléchargement reste possible et l'interface signale que
-l'entrée n'a pas pu être enregistrée.
+En mode invité, les PDF sont uniquement en mémoire dans l'onglet, jusqu'au
+rechargement ou à la connexion. Les anciens PDF (3.3.1 et avant) n'ont
+jamais été stockés dans la base : ceux de la liste sont signalés comme
+anciens, non consultables dans l'application ; les fichiers locaux restent
+inchangés. La suppression d'une entrée efface la copie serveur, pas les
+fichiers précédemment téléchargés. Si l'archivage échoue, le PDF peut
+toujours être téléchargé directement depuis la session. Le journal de
+téléchargements est indépendant de l'historique des conversations.
 
 ## Mise à jour Windows
 

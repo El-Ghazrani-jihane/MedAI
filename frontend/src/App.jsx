@@ -3,6 +3,7 @@ import './App.css'
 import Accounts, { ArchiveView, accountLabels, accountRequest, accountAuthHeaders } from './Accounts.jsx'
 import Sidebar, { sidebarLabels } from './Sidebar.jsx'
 import ReportHistory, { ReportIcon, reportHistoryLabels } from './ReportHistory.jsx'
+import { reportFilename, downloadPdf } from './reportFiles.js'
 import { localVoice, localUtterance } from './replyAudio.js'
 
 const labels = {
@@ -157,24 +158,30 @@ function App(){
     const control=new AbortController();reportRequest.current=control
     try{
       const path='/v1/sessions/'+s.session_id+'/bilan'+(pdf?'/pdf?revision='+s.revision:'')
-      const result=await fetch(path,{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:control.signal})
+      const direct=()=>fetch(path,{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:control.signal})
+      let result, archived=false
+      if(pdf&&account){
+        // L'API génère une seule copie et l'enregistre sous le compte authentifié.
+        // Le mode secours reste disponible si l'archivage du compte échoue.
+        try{
+          result=await fetch('/v1/reports/export',{method:'POST',headers:{...accountAuthHeaders(),'Content-Type':'application/json','X-MedAI-Action':'1'},credentials:'same-origin',body:JSON.stringify({session_id:s.session_id,session_token:token,revision:s.revision}),cache:'no-store',signal:control.signal})
+          archived=result.ok&&result.headers.get('X-MedAI-Archive')==='saved'
+        }catch{if(control.signal.aborted)return}
+        if(!result?.ok)result=await direct()
+      }else result=await direct()
       if(!result.ok)throw Error()
       if(pdf){
         if(!result.headers.get('content-type')?.includes('application/pdf'))throw Error()
         const blob=await result.blob()
         if(control.signal.aborted)return
-        const filename=result.headers.get('content-disposition')?.match(/filename="(MedAI-bilan-[0-9]{8}-[0-9]{6}-[a-f0-9]{12}\.pdf)"/)?.[1]
-        if(!filename)throw Error()
-        const url=URL.createObjectURL(blob), link=document.createElement('a')
-        link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove()
-        setTimeout(()=>URL.revokeObjectURL(url),10000)
-        // La demande d'enregistrement est indépendante du PDF et de la session.
-        // Aucun contenu, GPS ou identifiant de patient ne quitte le fichier.
+        const filename=reportFilename(result)
+        downloadPdf(blob,filename)
         if(account){
-          try{await accountRequest('/reports/history','POST',{filename});setReportHistoryRefresh(v=>v+1)}
-          catch{if(!control.signal.aborted)setReportError(rh.logFailed)}
+          if(archived)setReportHistoryRefresh(v=>v+1)
+          else setReportError(rh.logFailed)
         }else{
-          setGuestReports(old=>[{id:filename,filename,downloaded_at:new Date().toISOString()},...old])
+          const id=crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
+          setGuestReports(old=>[{id,filename,downloaded_at:new Date().toISOString(),available:true,blob},...old])
         }
       }else{
         const data=await result.json()
@@ -293,9 +300,9 @@ function App(){
       {account&&<button className="mobile-menu" onClick={()=>setSidebarOpen(true)} aria-label={nav.open}>☰</button>}
       <div className="brand">{!account&&<img className="brand-mark medai-logo" src="/medai-192.png" alt="" aria-hidden="true"/>}<div><strong>{account?voiceCopy.home:'MedAI'}</strong><small>{t.sub}</small></div></div>
       <div className="header-actions">
-        <button className={'reports-nav '+(reportsOpen?'reports-nav-active':'')} aria-label={rh.title} title={rh.title} aria-pressed={reportsOpen} disabled={busy||recording||accountBusy} onClick={()=>{if(reportsOpen){setReportsOpen(false);return}clearApprovedPlayback();setSelectedArchive(null);setReportsOpen(true);setSidebarOpen(false)}}><ReportIcon/></button>
         <label className="language"><span>{t.language}</span><select value={lang} onChange={e=>{clearApprovedPlayback();setLang(e.target.value)}} disabled={!!s||busy}><option value="fr">Français</option><option value="ar">العربية</option><option value="darija">الدارجة</option></select></label>
         <div className="voice-preference" role="group" aria-label={voiceCopy.label}><span className="voice-label">{voiceCopy.label}</span><div className="voice-segments"><button aria-pressed={!voiceEnabled} onClick={()=>changeVoice(false)}>{voiceCopy.text}</button><button aria-pressed={voiceEnabled} onClick={()=>changeVoice(true)} title={voiceCopy.source}>◖)) {voiceCopy.voice}</button></div></div>
+        <button className={'reports-nav '+(reportsOpen?'reports-nav-active':'')} aria-label={rh.title} title={rh.title} aria-pressed={reportsOpen} disabled={busy||recording||accountBusy} onClick={()=>{if(reportsOpen){setReportsOpen(false);return}clearApprovedPlayback();setSelectedArchive(null);setReportsOpen(true);setSidebarOpen(false)}}><ReportIcon/></button>
         {!account&&!s&&<div className="guest-actions"><button className="secondary" disabled={busy} onClick={()=>openAccount('login')}>{a.login}</button><button className="primary" disabled={busy} onClick={()=>openAccount('register')}>{a.register}</button></div>}
       </div>
     </header>
@@ -344,12 +351,12 @@ function App(){
           <button className="primary report-download" disabled={busy||recording||reportBusy} onClick={()=>fetchReport(true)}>{reportBusy?c.reportBusy:c.download}</button>
         </div>
         {reportError&&<p className="report-error" role="alert">{reportError}</p>}
-        <small className="muted">{c.reportPrivacy}</small>
+        <small className="muted">{c.reportPrivacy}{account&&<> {rh.savedNotice}</>}</small>
       </section>
       <p className="muted finish-hint">{c.finishHint}</p>
       <button className="finish" onClick={close} disabled={busy||recording}>{t.finish}</button>
       </aside></div></>}
-    </main><footer>MedAI 3.3.1 · ENSA Tanger</footer>
+    </main><footer>MedAI 3.4.0 · ENSA Tanger</footer>
   </div></div>
 }
 export default App

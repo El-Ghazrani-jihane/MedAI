@@ -5,6 +5,9 @@ from app.schemas.agent import StartSession, Turn, SessionState, Position, Observ
 from app.agent.graph import now, public_view, reset_guidance, question_text, relevant_fields
 from app.services.session_store import SessionMissing, RevisionConflict
 from app.services.bilan_service import bilan
+from app.services.conversation_titles import FALLBACK, session_title, pdf_filename
+from app.services.report_response import pdf_response
+from pydantic import BaseModel, ConfigDict, Field
 from app.services.classifier import redact, SCENARIOS
 from app.routes.accounts import account, require_action, account_token
 from app.services.accounts import token_hash
@@ -58,7 +61,7 @@ def check_revision(s, revision):
 
 @router.post("/sessions", status_code=201)
 def start(body: StartSession, request: Request, tasks: BackgroundTasks):
-    s = SessionState(id=str(uuid4()), created_at=now(), language=body.language)
+    s = SessionState(id=str(uuid4()), created_at=now(), language=body.language, conversation_title=FALLBACK[body.language])
     if body.save_history:
         require_action(request)
         s.history_owner = account(request)["id"]
@@ -103,6 +106,7 @@ def message(session_id: str, body: Turn, request: Request, tasks: BackgroundTask
     if body.kind == "scenario" and body.value not in SCENARIOS:
         raise HTTPException(422, "Scénario interdit")
     result = request.app.state.graph.invoke({"session": s, "turn": body})
+    result["session"].conversation_title = session_title(s, result["session"], body.value if body.kind == "text" and s.mode != "guidance" else "")
     save(request, result["session"], token, body.revision)
     metric(tasks, result["session"].mode)
     view = result["response"]
@@ -119,6 +123,7 @@ def message(session_id: str, body: Turn, request: Request, tasks: BackgroundTask
                 clinical=body.kind == "answer" or s.mode == "guidance")
         except Exception:
             view["history_saved"] = False
+    view["conversation_title"] = result["session"].conversation_title
     view["response_ms"] = round((perf_counter() - started) * 1000)
     return view
 
@@ -146,7 +151,9 @@ def observe(session_id: str, body: Observations, request: Request, token: str = 
     s.unanswered_fields = []
     s.triage_retries = 0
     s.pending_observation = None
+    previous = s.model_copy(deep=True)
     s.circumstances = redact(body.circumstances)
+    s.conversation_title = session_title(previous,s,body.circumstances)
     s.revision += 1
     save(request, s, token, body.revision)
     view = verified_view(request, s)
@@ -164,20 +171,37 @@ def observe(session_id: str, body: Observations, request: Request, token: str = 
 def get_bilan(session_id: str, request: Request, token: str = Depends(access)):
     return bilan(session(request, session_id, token))
 
+def render_current_report(s):
+    from app.services.bilan_pdf import render_bilan
+    title = s.conversation_title or session_title(s,s)
+    return pdf_filename(title), render_bilan(bilan(s),s.language)
+
 @router.get("/sessions/{session_id}/bilan/pdf")
 def get_bilan_pdf(session_id: str, request: Request, revision: int, token: str = Depends(access)):
-    # Un instantané du bilan courant, à la demande. Aucun stockage ni envoi.
-    from fastapi.responses import Response
-    from app.services.bilan_pdf import render_bilan
     s = session(request, session_id, token)
     check_revision(s, revision)
-    content = render_bilan(bilan(s), s.language)
-    from datetime import datetime, timezone
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-    filename = f"MedAI-bilan-{stamp}-{uuid4().hex[:12]}.pdf"
-    return Response(content, media_type="application/pdf", headers={
-        "Content-Disposition": f'attachment; filename="{filename}"',
-        "Cache-Control": "no-store", "Pragma":"no-cache"})
+    filename, content = render_current_report(s)
+    return pdf_response(filename,content)
+
+class ReportExport(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    session_id: UUID
+    session_token: str = Field(min_length=40,max_length=64)
+    revision: int = Field(ge=0)
+
+@router.post("/reports/export")
+def export_report(body: ReportExport, request: Request):
+    require_action(request)
+    owner = account(request)
+    s = session(request,str(body.session_id),body.session_token)
+    check_revision(s,body.revision)
+    filename, content = render_current_report(s)
+    try:
+        saved = request.app.state.accounts.save_report_pdf(owner["id"],filename,content)
+    except Exception:
+        # Un échec de persistance ne bloque jamais le téléchargement du bilan.
+        return pdf_response(filename,content,archive="failed")
+    return pdf_response(filename,content,archive="saved",report_id=saved["id"])
 
 @router.delete("/sessions/{session_id}", status_code=204)
 def close(session_id: str, request: Request, token: str = Depends(access)):

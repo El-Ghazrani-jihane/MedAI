@@ -140,3 +140,19 @@ def delete_report_history(id: str, request: Request):
         raise HTTPException(404, "Bilan introuvable")
     if not request.app.state.accounts.remove_report_download(owner["id"], rid):
         raise HTTPException(404, "Bilan introuvable")
+
+@router.get("/reports/history/{id}/pdf")
+def read_saved_report(id: str, request: Request):
+    from app.services.report_response import pdf_response
+    owner = account(request)
+    try:
+        identifier = str(UUID(id))
+    except ValueError:
+        raise HTTPException(404, "Bilan introuvable")
+    try:
+        report = request.app.state.accounts.read_report_pdf(owner["id"],identifier)
+    except Exception:
+        raise HTTPException(503, "Copie du bilan indisponible")
+    if report is None:
+        raise HTTPException(404, "PDF introuvable")
+    return pdf_response(*report)

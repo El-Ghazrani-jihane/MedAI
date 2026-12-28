@@ -125,3 +125,16 @@ footer{text-align:center;color:#819397;font-size:11px;padding:16px 20px 20px;let
 .reports-more{justify-self:center}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:740px){.reports-page{margin:22px auto 30px;gap:14px}.reports-back{min-height:36px;font-size:12px}.reports-title{gap:10px}.reports-heading-icon{width:42px;height:42px}.reports-nav{width:37px;height:37px}.reports-table th,.reports-table td{padding:12px 9px}.reports-table th:last-child{width:43px}.reports-table th:nth-child(2){width:32%}.reports-file{gap:7px}.reports-file strong{font-size:11px}.reports-file small,.reports-table time{font-size:11px}.pdf-file-icon{width:26px;height:34px;font-size:9px}.report-remove{width:28px;height:28px}.reports-empty{padding:44px 12px}}
+/* Consultation des copies sauvegardées. Les actions ont une zone de clic distincte. */
+.report-file-link{display:block;text-align:start;background:transparent;color:var(--teal-dark);font-size:13px;font-weight:700;overflow-wrap:anywhere;padding:0;line-height:1.4;max-width:100%;border:0}
+.report-file-link:hover:not(:disabled){text-decoration:underline;text-underline-offset:3px}
+.reports-table th:last-child{width:140px}
+.reports-row-actions{display:flex;justify-content:flex-end;gap:3px}
+.report-open{color:var(--teal-dark)}
+.report-open:hover:not(:disabled){background:var(--teal-light);color:var(--teal-dark);border-color:#b5d8cf}
+.pdf-preview-panel{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
+.pdf-preview-heading{display:flex;justify-content:space-between;align-items:center;padding:14px;gap:12px;flex-wrap:wrap}
+.pdf-preview-heading strong{overflow-wrap:anywhere;min-width:0}
+.pdf-preview-heading>div{display:flex;gap:6px;flex-wrap:wrap}
+.saved-pdf-frame{display:block;width:100%;height:clamp(420px,70vh,850px);border:0;border-top:1px solid var(--line);background:#f3f6f6}
+@media(max-width:740px){.reports-table th:last-child{width:41px}.reports-row-actions{flex-direction:column;align-items:center;gap:6px}.report-file-link{font-size:11px}.saved-pdf-frame{height:60vh;min-height:320px}}

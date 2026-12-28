@@ -154,7 +154,7 @@ def public_view(s: SessionState, protocol: Protocol | None = None):
             question_text(s,key) + " " + OBS_LABELS[s.language][getattr(s,key)]
             for key in s.reported_fields if key in relevant_fields(s)]
         message = "\n".join(lines + ["", message])
-    return {"session_id": s.id, "revision": s.revision, "language": s.language,
+    return {"session_id": s.id, "revision": s.revision, "language": s.language, "conversation_title":s.conversation_title,
             "mode": s.mode if s.mode != "guidance" or ref else "blocked",
             "message": message, "choices": choices, "protocol": ref,
             "observation_question": question,

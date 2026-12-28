@@ -98,7 +98,7 @@ def check_accounts_db(engine=None) -> None:
     from uuid import uuid4
     from secrets import token_urlsafe
     from sqlalchemy import delete
-    from app.services.accounts import AccountStore, users, tokens, conversations, messages, report_downloads
+    from app.services.accounts import AccountStore, users, tokens, conversations, messages, report_downloads, saved_reports, conversation_titles
     from app.schemas.agent import SessionState
     from app.agent.graph import now, public_view
     if engine is None:
@@ -140,8 +140,10 @@ def check_accounts_db(engine=None) -> None:
                 ids = conn.execute(conversations.select().where(conversations.c.owner_id.in_(owners))).mappings().all()
                 if ids:
                     conn.execute(delete(messages).where(messages.c.conversation_id.in_([row["id"] for row in ids])))
+                    conn.execute(delete(conversation_titles).where(conversation_titles.c.conversation_id.in_([row["id"] for row in ids])))
                 conn.execute(delete(conversations).where(conversations.c.owner_id.in_(owners)))
                 conn.execute(delete(report_downloads).where(report_downloads.c.owner_id.in_(owners)))
+                conn.execute(delete(saved_reports).where(saved_reports.c.owner_id.in_(owners)))
                 conn.execute(delete(tokens).where(tokens.c.owner_id.in_(owners)))
                 conn.execute(delete(users).where(users.c.id.in_(owners)))
     print(json.dumps({"accounts": "ok", "history": "ok", "report_history": "ok", "owner_isolation": "ok", "test_data_removed": True}), flush=True)
@@ -154,7 +156,7 @@ def check_accounts_http(base="http://frontend") -> None:
     import httpx
     from sqlalchemy import delete, select
     from app.database import engine
-    from app.services.accounts import users, tokens, conversations, messages, report_downloads
+    from app.services.accounts import users, tokens, conversations, messages, report_downloads, saved_reports, conversation_titles
     email = f"test-{uuid4()}@example.invalid"
     credentials = {"email": email, "password": token_urlsafe(24)}
     action = {"X-MedAI-Action": "1"}
@@ -178,14 +180,16 @@ def check_accounts_http(base="http://frontend") -> None:
                          json={"kind":"text","value":"Bonjour","revision":state["revision"]})
             if not state.get("history_saved"):
                 raise RuntimeError("Conversation non archivée")
-            import re
             client.cookies.clear()
-            pdf = client.get(f"/v1/sessions/{session_id}/bilan/pdf",headers=session_headers,params={"revision":state["revision"]})
+            pdf = client.post("/v1/reports/export",headers={**action,**auth},
+                              json={"session_id":session_id,"session_token":session_headers["Authorization"][7:],"revision":state["revision"]})
             pdf.raise_for_status()
-            match = re.fullmatch(r'attachment; filename="(MedAI-bilan-[0-9]{8}-[0-9]{6}-[a-f0-9]{12}\.pdf)"',pdf.headers.get("content-disposition",""))
-            if not pdf.content.startswith(b"%PDF-") or not match:
-                raise RuntimeError("Export PDF non conforme")
-            report = call("POST", "/reports/history", auth, json={"filename":match.group(1)})
+            report_id=pdf.headers.get("X-MedAI-Report-Id")
+            if not pdf.content.startswith(b"%PDF-") or pdf.headers.get("X-MedAI-Archive")!="saved" or not report_id:
+                raise RuntimeError("Export PDF privé non conforme")
+            report=call("GET","/reports/history",auth)["items"][0]
+            if report["id"]!=report_id or not report["available"]:
+                raise RuntimeError("Copie PDF absente")
             call("POST", "/accounts/logout", auth)
             client.cookies.clear()
             if client.get("/v1/accounts/me", headers=auth).status_code != 401:
@@ -198,6 +202,11 @@ def check_accounts_http(base="http://frontend") -> None:
                 raise RuntimeError("Historique absent après reconnexion")
             if call("GET", "/reports/history", auth2)["items"] != [report]:
                 raise RuntimeError("Bilan absent après reconnexion")
+            client.cookies.clear()
+            reopened = client.get("/v1/reports/history/"+report["id"]+"/pdf", headers=auth2)
+            reopened.raise_for_status()
+            if reopened.content!=pdf.content:
+                raise RuntimeError("PDF récupéré différent de l'original")
             call("DELETE", "/reports/history/"+report["id"], auth2)
             call("DELETE", f"/history/{session_id}", auth2)
             call("POST", "/accounts/logout", auth2)
@@ -212,8 +221,10 @@ def check_accounts_http(base="http://frontend") -> None:
                         ids = list(conn.execute(select(conversations.c.id).where(conversations.c.owner_id == owner)).scalars())
                         if ids:
                             conn.execute(delete(messages).where(messages.c.conversation_id.in_(ids)))
+                            conn.execute(delete(conversation_titles).where(conversation_titles.c.conversation_id.in_(ids)))
                         conn.execute(delete(conversations).where(conversations.c.owner_id == owner))
                         conn.execute(delete(report_downloads).where(report_downloads.c.owner_id == owner))
+                        conn.execute(delete(saved_reports).where(saved_reports.c.owner_id == owner))
                         conn.execute(delete(tokens).where(tokens.c.owner_id == owner))
                         conn.execute(delete(users).where(users.c.id == owner))
     print(json.dumps({"http_auth":"ok","cookie_required":False,"history_after_relogin":"ok","report_history_after_relogin":"ok","test_data_removed":True}), flush=True)

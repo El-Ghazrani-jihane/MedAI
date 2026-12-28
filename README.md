@@ -27,7 +27,7 @@ Le système repose sur une architecture déterministe et sécurisée (Guardrails
 ## Sprint 2 — Qdrant
 Voir [QDRANT_SPRINT2.md](QDRANT_SPRINT2.md) pour la procédure locale d’ingestion et de recherche hybride.
 
-## MedAI 3.3 — auto-secours, témoin, bilan PDF et historique des téléchargements
+## MedAI 3.4 — auto-secours, témoin, bilans PDF consultables et titres contextuels
 
 Voir [MEDAI_BILAN.md](MEDAI_BILAN.md) pour les parcours, l'export PDF et la mise à jour ciblée sur la branche `agentAi`.
 
