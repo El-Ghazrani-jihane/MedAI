@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import Accounts, { ArchiveView, accountLabels, accountRequest, accountAuthHeaders } from './Accounts.jsx'
 import Sidebar, { sidebarLabels } from './Sidebar.jsx'
+import ReportHistory, { ReportIcon, reportHistoryLabels } from './ReportHistory.jsx'
 import { localVoice, localUtterance } from './replyAudio.js'
 
 const labels = {
-  fr: { title:'Assistance d’urgence', sub:'Prototype académique · aucun diagnostic', call:'Appelez les secours maintenant', loud:'Activez le haut-parleur et suivez le régulateur.', start:'Ouvrir une session', language:'Langue', situation:'Quel type de situation observez-vous ?', input:'Décrivez ce que vous observez…', send:'Envoyer', victim:'Victime', adult:'Adulte', child:'Enfant', baby:'Nourrisson', unknown:'Inconnu', conscious:'Répond ?', breathing:'Respire normalement ?', yes:'Oui', no:'Non', situationNote:'Informations déclarées', save:'Enregistrer', gps:'Ma position GPS', landmark:'Repère ou adresse', report:'Bilan secouriste', copy:'Copier le bilan', finish:'Terminer la session', confirmCall:'Appel effectué', repeat:'Répéter', unavailable:'Service indisponible. Utilisez les numéros ci-dessus.', microphone:'Enregistrer la voix', stop:'Arrêter', voiceNote:'Parlez : la transcription est envoyée au dialogue. Confirmez les observations à la voix ou au clavier.', suggestion:'Scénario proposé — confirmez votre choix', blocked:'Aucun protocole approuvé pour cette situation. Contactez les secours.', callDone:'Appel déclaré', waiting:'Traitement…', situations:['Arrêt cardiaque','Étouffement','Hémorragie','Brûlure','Inconscience','AVC'] },
-  ar: { title:'المساعدة في الطوارئ', sub:'نموذج أكاديمي · لا يقدم تشخيصًا', call:'اتصل بالطوارئ الآن', loud:'شغّل مكبر الصوت واتبع تعليمات المجيب.', start:'بدء جلسة', language:'اللغة', situation:'ما الحالة التي تلاحظها؟', input:'صف ما تلاحظه…', send:'إرسال', victim:'المصاب', adult:'بالغ', child:'طفل', baby:'رضيع', unknown:'غير معروف', conscious:'هل يستجيب؟', breathing:'هل يتنفس طبيعيًا؟', yes:'نعم', no:'لا', situationNote:'المعلومات المبلغ عنها', save:'حفظ', gps:'موقعي', landmark:'علامة أو عنوان', report:'ملخص الحالة', copy:'نسخ الملخص', finish:'إنهاء الجلسة', confirmCall:'تم الاتصال', repeat:'إعادة', unavailable:'الخدمة غير متاحة. اتصل بالطوارئ.', microphone:'تسجيل الصوت', stop:'إيقاف', voiceNote:'يُرسل كلامك تلقائيًا. أكّد الملاحظات بالصوت أو الكتابة.', suggestion:'الحالة المقترحة — أكّد اختيارك', blocked:'لا توجد بطاقة معتمدة لهذه الحالة. اتصل بالطوارئ.', callDone:'تم الإبلاغ عن الاتصال', waiting:'جارٍ المعالجة…', situations:['توقف القلب','اختناق','نزيف','حروق','فقدان الوعي','سكتة دماغية'] },
-  darija: { title:'المساعدة فحالة طارئة', sub:'نموذج جامعي · ماشي تشخيص', call:'عيط للطوارئ دابا', loud:'دير الهاتف فالسبيكر وتبع تعليمات اللي جاوبك.', start:'بدا الجلسة', language:'اللغة', situation:'شنو الحالة اللي كتشوف؟', input:'وصف لينا شنو كتشوف…', send:'صيفط', victim:'المصاب', adult:'كبير', child:'طفل', baby:'رضيع', unknown:'ما عارفش', conscious:'كيجاوب؟', breathing:'كيتنفس عادي؟', yes:'آه', no:'لا', situationNote:'المعلومات اللي قلتي', save:'سجل', gps:'الموقع ديالي', landmark:'علامة ولا عنوان', report:'ملخص الحالة', copy:'نسخ الملخص', finish:'سالي الجلسة', confirmCall:'عيطت', repeat:'عاود', unavailable:'الخدمة ما خداماش. عيط للطوارئ.', microphone:'سجل الصوت', stop:'حبس', voiceNote:'الهضرة كتمشي للمحادثة. أكد المعلومات بالصوت ولا بالكتابة.', suggestion:'الحالة المقترحة — أكد الاختيار ديالك', blocked:'ما كايناش بطاقة مصادق عليها. عيط للطوارئ.', callDone:'العيطة تسجلات', waiting:'تسنى…', situations:['القلب وقف','شرق','الدم بزاف','تحرق','ما واعيش','جلطة'] },
+  fr: { title:'Assistance d’urgence', sub:'Prototype académique · aucun diagnostic', call:'Appelez les secours maintenant', loud:'Activez le haut-parleur et suivez le régulateur.', start:'Ouvrir une session', language:'Langue', situation:'Quel type de situation observez-vous ?', input:'Décrivez ce que vous observez…', send:'Envoyer', victim:'Victime', adult:'Adulte', child:'Enfant', baby:'Nourrisson', unknown:'Inconnu', conscious:'Répond ?', breathing:'Respire normalement ?', yes:'Oui', no:'Non', situationNote:'Informations déclarées', save:'Enregistrer', gps:'Ma position GPS', landmark:'Repère ou adresse', report:'Bilan secouriste', finish:'Terminer la session', confirmCall:'Appel effectué', repeat:'Répéter', unavailable:'Service indisponible. Utilisez les numéros ci-dessus.', microphone:'Enregistrer la voix', stop:'Arrêter', voiceNote:'Parlez : la transcription est envoyée au dialogue. Confirmez les observations à la voix ou au clavier.', suggestion:'Scénario proposé — confirmez votre choix', blocked:'Aucun protocole approuvé pour cette situation. Contactez les secours.', callDone:'Appel déclaré', waiting:'Traitement…', situations:['Arrêt cardiaque','Étouffement','Hémorragie','Brûlure','Inconscience','AVC'] },
+  ar: { title:'المساعدة في الطوارئ', sub:'نموذج أكاديمي · لا يقدم تشخيصًا', call:'اتصل بالطوارئ الآن', loud:'شغّل مكبر الصوت واتبع تعليمات المجيب.', start:'بدء جلسة', language:'اللغة', situation:'ما الحالة التي تلاحظها؟', input:'صف ما تلاحظه…', send:'إرسال', victim:'المصاب', adult:'بالغ', child:'طفل', baby:'رضيع', unknown:'غير معروف', conscious:'هل يستجيب؟', breathing:'هل يتنفس طبيعيًا؟', yes:'نعم', no:'لا', situationNote:'المعلومات المبلغ عنها', save:'حفظ', gps:'موقعي', landmark:'علامة أو عنوان', report:'ملخص الحالة', finish:'إنهاء الجلسة', confirmCall:'تم الاتصال', repeat:'إعادة', unavailable:'الخدمة غير متاحة. اتصل بالطوارئ.', microphone:'تسجيل الصوت', stop:'إيقاف', voiceNote:'يُرسل كلامك تلقائيًا. أكّد الملاحظات بالصوت أو الكتابة.', suggestion:'الحالة المقترحة — أكّد اختيارك', blocked:'لا توجد بطاقة معتمدة لهذه الحالة. اتصل بالطوارئ.', callDone:'تم الإبلاغ عن الاتصال', waiting:'جارٍ المعالجة…', situations:['توقف القلب','اختناق','نزيف','حروق','فقدان الوعي','سكتة دماغية'] },
+  darija: { title:'المساعدة فحالة طارئة', sub:'نموذج جامعي · ماشي تشخيص', call:'عيط للطوارئ دابا', loud:'دير الهاتف فالسبيكر وتبع تعليمات اللي جاوبك.', start:'بدا الجلسة', language:'اللغة', situation:'شنو الحالة اللي كتشوف؟', input:'وصف لينا شنو كتشوف…', send:'صيفط', victim:'المصاب', adult:'كبير', child:'طفل', baby:'رضيع', unknown:'ما عارفش', conscious:'كيجاوب؟', breathing:'كيتنفس عادي؟', yes:'آه', no:'لا', situationNote:'المعلومات اللي قلتي', save:'سجل', gps:'الموقع ديالي', landmark:'علامة ولا عنوان', report:'ملخص الحالة', finish:'سالي الجلسة', confirmCall:'عيطت', repeat:'عاود', unavailable:'الخدمة ما خداماش. عيط للطوارئ.', microphone:'سجل الصوت', stop:'حبس', voiceNote:'الهضرة كتمشي للمحادثة. أكد المعلومات بالصوت ولا بالكتابة.', suggestion:'الحالة المقترحة — أكد الاختيار ديالك', blocked:'ما كايناش بطاقة مصادق عليها. عيط للطوارئ.', callDone:'العيطة تسجلات', waiting:'تسنى…', situations:['القلب وقف','شرق','الدم بزاف','تحرق','ما واعيش','جلطة'] },
 }
 const conversationLabels = {
   fr:{conversation:'Conversation',you:'Vous',assistant:'MedAI',hint:'Pour vous-même ou pour quelqu’un d’autre, décrivez la situation. Les consignes proviennent uniquement de fiches approuvées.',voiceOff:'Reconnaissance vocale indisponible',history:'Ancienne étape — ne pas utiliser comme consigne actuelle',session:'Session active',actions:'Informations de la session',observationSaved:'Informations déclarées enregistrées',thinking:'MedAI analyse votre message…',end:'Le dialogue est effacé à la fin de la session.'},
@@ -36,6 +37,8 @@ function App(){
   const [saveHistory,setSaveHistory]=useState(()=>{try{return localStorage.getItem('medai.archive.disabled')!=='1'}catch{return true}})
   const [archives,setArchives]=useState([]), [selectedArchive,setSelectedArchive]=useState(null), [sidebarOpen,setSidebarOpen]=useState(false), [accountBusy,setAccountBusy]=useState(false)
   const [archiveRefresh,setArchiveRefresh]=useState(0)
+  const [reportsOpen,setReportsOpen]=useState(false), [guestReports,setGuestReports]=useState([]), [reportHistoryRefresh,setReportHistoryRefresh]=useState(0)
+  const rh=reportHistoryLabels(lang)
   const [sessionArchived,setSessionArchived]=useState(false)
   const [historyWarning,setHistoryWarning]=useState(false)
   const a=accountLabels(lang)
@@ -64,10 +67,10 @@ function App(){
   function refreshArchives(){setArchiveRefresh(value=>value+1)}
   useEffect(()=>{let live=true;if(!account){setArchives([]);return}accountRequest('/history').then(items=>{if(live)setArchives(items)}).catch(()=>{});return()=>{live=false}},[account?.email,s?.revision,archiveRefresh])
   function preference(value){setSaveHistory(value);try{localStorage.setItem('medai.archive.disabled',value?'0':'1')}catch{}}
-  function showHistory(id){if(s||busy||recording||!account)return;setSelectedArchive(id);setSidebarOpen(false);setAccountOpen(null)}
-  function openAccount(mode){if(s||busy||recording)return;clearApprovedPlayback();setSelectedArchive(null);setAccountOpen(mode);setSidebarOpen(false)}
-  async function logout(){if(accountBusy||busy||recording)return;setAccountBusy(true);setError('');try{await accountRequest('/accounts/logout','POST');clearApprovedPlayback();setAccount(null);setAccountOpen(null);setSelectedArchive(null);setArchives([]);setSessionArchived(false);setHistoryWarning(false);setSidebarOpen(false)}catch{setError(a.unavailable)}finally{setAccountBusy(false)}}
-  useEffect(()=>{const el=chatHistory.current;if(el)el.scrollTop=el.scrollHeight},[history,busy])
+  function showHistory(id){if(s||busy||recording||!account)return;setReportsOpen(false);setSelectedArchive(id);setSidebarOpen(false);setAccountOpen(null)}
+  function openAccount(mode){if(s||busy||recording||reportBusy)return;setReportsOpen(false);clearApprovedPlayback();setSelectedArchive(null);setAccountOpen(mode);setSidebarOpen(false)}
+  async function logout(){if(accountBusy||busy||recording||reportBusy)return;setAccountBusy(true);setError('');try{await accountRequest('/accounts/logout','POST');clearApprovedPlayback();setAccount(null);setReportsOpen(false);setGuestReports([]);setAccountOpen(null);setSelectedArchive(null);setArchives([]);setSessionArchived(false);setHistoryWarning(false);setSidebarOpen(false)}catch{setError(a.unavailable)}finally{setAccountBusy(false)}}
+  useEffect(()=>{const el=chatHistory.current;if(el)el.scrollTop=el.scrollHeight},[history,busy,reportsOpen])
   useEffect(()=>{let active=true;const refresh=()=>fetch('/v1/health',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(h=>{if(active)setHealth(h)}).catch(()=>{if(active)setHealth(null)});refresh();const interval=setInterval(refresh,30000);return()=>{active=false;clearInterval(interval)}},[])
   function append(role,content,protocol=null,responseMs=null){const id=++sequence.current;setHistory(old=>[...old,{id,role,content,protocol,responseMs}])}
   function received(data){setS(data);if(data.observations)setObs(data.observations);if(data.history_saved===false&&sessionArchived&&account){setHistoryWarning(true);setSessionArchived(false)}append('assistant',data.message,data.protocol,data.response_ms)}
@@ -160,9 +163,19 @@ function App(){
         if(!result.headers.get('content-type')?.includes('application/pdf'))throw Error()
         const blob=await result.blob()
         if(control.signal.aborted)return
+        const filename=result.headers.get('content-disposition')?.match(/filename="(MedAI-bilan-[0-9]{8}-[0-9]{6}-[a-f0-9]{12}\.pdf)"/)?.[1]
+        if(!filename)throw Error()
         const url=URL.createObjectURL(blob), link=document.createElement('a')
-        link.href=url;link.download='MedAI-bilan.pdf';document.body.appendChild(link);link.click();link.remove()
+        link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove()
         setTimeout(()=>URL.revokeObjectURL(url),10000)
+        // La demande d'enregistrement est indépendante du PDF et de la session.
+        // Aucun contenu, GPS ou identifiant de patient ne quitte le fichier.
+        if(account){
+          try{await accountRequest('/reports/history','POST',{filename});setReportHistoryRefresh(v=>v+1)}
+          catch{if(!control.signal.aborted)setReportError(rh.logFailed)}
+        }else{
+          setGuestReports(old=>[{id:filename,filename,downloaded_at:new Date().toISOString()},...old])
+        }
       }else{
         const data=await result.json()
         if(!control.signal.aborted)setReport(data)
@@ -199,7 +212,7 @@ function App(){
     if(sending.current)return
     let created=null
     await perform(async()=>{
-      setHistoryWarning(false)
+      setHistoryWarning(false);setReportsOpen(false)
       const data=await request('/sessions','POST',{language:lang,save_history:!!account&&saveHistory},'')
       created=data;setSelectedArchive(null);setSessionArchived(data.history_saved===true);if(account&&saveHistory&&!data.history_saved)setHistoryWarning(true);setToken(data.token);setHistory([]);received(data);setReport(null);setAccountOpen(null)
       if(initial.trim()){
@@ -270,16 +283,17 @@ function App(){
     }catch{stream.current?.getTracks().forEach(track=>track.stop());recordingLock.current=false;setRecording(false);setError(t.unavailable)}
   }
   async function close(){clearApprovedPlayback();await perform(async()=>{await request('/sessions/'+s.session_id,'DELETE');setS(null);setToken('');setReport(null);setText('');setLandmark('');setHistory([]);setHistoryWarning(false);setSessionArchived(false);setAccountOpen(null);setSelectedArchive(null);refreshArchives()})}
-  async function newConversation(){setSidebarOpen(false);setAccountOpen(null);setSelectedArchive(null);if(s)await close();else{setText('');setHistory([]);setError('')}}
-  if(accountOpen&&!account&&!s)return <Accounts key={accountOpen} initialMode={accountOpen} lang={lang} onAccount={user=>{setArchives([]);setAccount(user);setAccountOpen(null);setSelectedArchive(null);setError('')}} onClose={()=>setAccountOpen(null)}/>
+  async function newConversation(){setReportsOpen(false);setSidebarOpen(false);setAccountOpen(null);setSelectedArchive(null);if(s)await close();else{setText('');setHistory([]);setError('')}}
+  if(accountOpen&&!account&&!s)return <Accounts key={accountOpen} initialMode={accountOpen} lang={lang} onAccount={user=>{setReportsOpen(false);setGuestReports([]);setArchives([]);setAccount(user);setAccountOpen(null);setSelectedArchive(null);setError('')}} onClose={()=>setAccountOpen(null)}/>
   return <div className={'workspace '+(!account?'guest-workspace':'')} dir={lang==='fr'?'ltr':'rtl'} lang={lang==='fr'?'fr':'ar'}>
     {account&&sidebarOpen&&<button className="sidebar-backdrop" onClick={()=>setSidebarOpen(false)} aria-label={nav.close}/>}
-    {account&&<Sidebar lang={lang} account={account} items={archives} active={!!s} disabled={busy||recording||accountBusy} onNew={newConversation} onHistory={showHistory} onLogout={logout} saveHistory={saveHistory} onPreference={preference} open={sidebarOpen} onClose={()=>setSidebarOpen(false)} archiveId={selectedArchive}/>}
+    {account&&<Sidebar lang={lang} account={account} items={archives} active={!!s} disabled={busy||recording||accountBusy||reportBusy} onNew={newConversation} onHistory={showHistory} onLogout={logout} saveHistory={saveHistory} onPreference={preference} open={sidebarOpen} onClose={()=>setSidebarOpen(false)} archiveId={selectedArchive}/>}
     <div className="shell">
     <header className="app-header">
       {account&&<button className="mobile-menu" onClick={()=>setSidebarOpen(true)} aria-label={nav.open}>☰</button>}
       <div className="brand">{!account&&<img className="brand-mark medai-logo" src="/medai-192.png" alt="" aria-hidden="true"/>}<div><strong>{account?voiceCopy.home:'MedAI'}</strong><small>{t.sub}</small></div></div>
       <div className="header-actions">
+        <button className={'reports-nav '+(reportsOpen?'reports-nav-active':'')} aria-label={rh.title} title={rh.title} aria-pressed={reportsOpen} disabled={busy||recording||accountBusy} onClick={()=>{if(reportsOpen){setReportsOpen(false);return}clearApprovedPlayback();setSelectedArchive(null);setReportsOpen(true);setSidebarOpen(false)}}><ReportIcon/></button>
         <label className="language"><span>{t.language}</span><select value={lang} onChange={e=>{clearApprovedPlayback();setLang(e.target.value)}} disabled={!!s||busy}><option value="fr">Français</option><option value="ar">العربية</option><option value="darija">الدارجة</option></select></label>
         <div className="voice-preference" role="group" aria-label={voiceCopy.label}><span className="voice-label">{voiceCopy.label}</span><div className="voice-segments"><button aria-pressed={!voiceEnabled} onClick={()=>changeVoice(false)}>{voiceCopy.text}</button><button aria-pressed={voiceEnabled} onClick={()=>changeVoice(true)} title={voiceCopy.source}>◖)) {voiceCopy.voice}</button></div></div>
         {!account&&!s&&<div className="guest-actions"><button className="secondary" disabled={busy} onClick={()=>openAccount('login')}>{a.login}</button><button className="primary" disabled={busy} onClick={()=>openAccount('register')}>{a.register}</button></div>}
@@ -287,10 +301,10 @@ function App(){
     </header>
     <main className={s?"session-main":""}>
       
-      <section className="emergency" aria-label={t.call}><div className="emergency-heading"><span aria-hidden="true">!</span><div><h2>{t.call}</h2><p>{t.loud}</p></div></div><div className="numbers">{emergency.map(e=><a key={e.number} href={'tel:'+e.number}><strong>{e.number}</strong><small>{e[lang]}</small></a>)}</div>{s&&<button className="call-confirm" disabled={busy||recording||s.call_confirmed} onClick={()=>turn('call_confirm')}>{s.call_confirmed?'✓ '+t.callDone:t.confirmCall}</button>}</section>
+      <section className="emergency" aria-label={t.call}><div className="emergency-heading"><span aria-hidden="true">!</span><div><h2>{t.call}</h2><p>{t.loud}</p></div></div><div className="numbers">{emergency.map(e=><a key={e.number} href={'tel:'+e.number}><strong>{e.number}</strong><small>{e[lang]}</small></a>)}</div>{s&&<button className="call-confirm" disabled={busy||recording||s.call_confirmed} onClick={()=>{setReportsOpen(false);turn('call_confirm')}}>{s.call_confirmed?'✓ '+t.callDone:t.confirmCall}</button>}</section>
       {error&&<p className="error" role="alert">{error}</p>}
       {historyWarning&&<p className="history-warning" role="status">{a.failed}</p>}
-      {account&&selectedArchive&&!s?<ArchiveView key={selectedArchive} lang={lang} id={selectedArchive} onClose={()=>setSelectedArchive(null)} onHistoryChanged={refreshArchives}/>:!s?<section className="welcome"><div className="welcome-top"><img className="welcome-mark medai-logo" src="/medai-192.png" alt="" aria-hidden="true"/><h1>{voiceCopy.welcome}</h1><p className="welcome-copy">{t.hint}</p></div>
+      {reportsOpen?<ReportHistory key={account?.email||'guest'} lang={lang} account={account} guestItems={guestReports} onRemoveGuest={id=>setGuestReports(old=>old.filter(item=>item.id!==id))} refresh={reportHistoryRefresh} onBack={()=>setReportsOpen(false)}/>:account&&selectedArchive&&!s?<ArchiveView key={selectedArchive} lang={lang} id={selectedArchive} onClose={()=>setSelectedArchive(null)} onHistoryChanged={refreshArchives}/>:!s?<section className="welcome"><div className="welcome-top"><img className="welcome-mark medai-logo" src="/medai-192.png" alt="" aria-hidden="true"/><h1>{voiceCopy.welcome}</h1><p className="welcome-copy">{t.hint}</p></div>
       <form className="composer landing-composer" onSubmit={e=>{e.preventDefault();if(text.trim())start(text)}}><textarea value={text} onChange={e=>setText(e.target.value)} placeholder={t.input} aria-label={t.input} maxLength={1000} disabled={busy} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();if(text.trim())start(text)}}}/><div><div className="composer-actions"><button type="button" className="secondary" disabled={busy} onClick={()=>start()}>{account?t.start:a.guest}</button><button type="button" className="voice-action" disabled={busy||!health?.asr_model_ready} onClick={()=>start('',true)}>🎙 {local.voiceStart}</button></div><button className="primary" disabled={busy||!text.trim()}>{busy?t.waiting:t.send} ↑</button></div></form>
 </section>:<>
       <div className="session-layout">
@@ -327,7 +341,6 @@ function App(){
         {report&&<pre className="report-preview">{reportText(report)}</pre>}
         <div className="report-actions">
           <button className="secondary" disabled={busy||recording||reportBusy} onClick={()=>report?setReport(null):fetchReport()}>{report?(lang==='fr'?'Masquer':lang==='ar'?'إخفاء':'خبي'):c.readReport}</button>
-          {report&&<button className="secondary" onClick={()=>navigator.clipboard.writeText(reportText(report)).catch(()=>setReportError(c.reportError))}>{t.copy}</button>}
           <button className="primary report-download" disabled={busy||recording||reportBusy} onClick={()=>fetchReport(true)}>{reportBusy?c.reportBusy:c.download}</button>
         </div>
         {reportError&&<p className="report-error" role="alert">{reportError}</p>}
@@ -336,7 +349,7 @@ function App(){
       <p className="muted finish-hint">{c.finishHint}</p>
       <button className="finish" onClick={close} disabled={busy||recording}>{t.finish}</button>
       </aside></div></>}
-    </main><footer>MedAI 3.3.0 · ENSA Tanger</footer>
+    </main><footer>MedAI 3.3.1 · ENSA Tanger</footer>
   </div></div>
 }
 export default App

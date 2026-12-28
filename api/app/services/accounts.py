@@ -7,7 +7,7 @@ from threading import Lock
 from uuid import uuid4
 
 from sqlalchemy import (Column, DateTime, ForeignKey, Integer, MetaData, String, Table,
-                        Text, delete, insert, select, update)
+                        Text, UniqueConstraint, delete, insert, select, update)
 from sqlalchemy.exc import IntegrityError
 
 from app.services.classifier import redact
@@ -35,6 +35,14 @@ messages = Table("medai_conversation_messages", metadata,
                  Column("sequence", Integer, primary_key=True),
                  Column("role", String(12), nullable=False),
                  Column("content", Text, nullable=False))
+
+# Uniquement les événements de téléchargement, jamais les PDF ni leur contenu.
+report_downloads = Table("medai_report_downloads", metadata,
+                         Column("id", String(36), primary_key=True),
+                         Column("owner_id", ForeignKey("medai_accounts.id", ondelete="CASCADE"), nullable=False, index=True),
+                         Column("filename", String(80), nullable=False),
+                         Column("downloaded_at", DateTime(timezone=True), nullable=False),
+                         UniqueConstraint("owner_id", "filename", name="uq_medai_report_download"))
 
 AUTH_HOURS = 24
 ARCHIVE_LIMIT = 200
@@ -190,3 +198,43 @@ class AccountStore:
             conn.execute(delete(messages).where(messages.c.conversation_id == sid))
             conn.execute(delete(conversations).where(conversations.c.owner_id == owner, conversations.c.id == sid))
         return True
+
+    @staticmethod
+    def _report_summary(row):
+        dt = row["downloaded_at"]
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return {"id":row["id"], "filename":row["filename"], "downloaded_at":dt.astimezone(timezone.utc).isoformat()}
+
+    def record_report_download(self, owner, filename):
+        self.ensure()
+        # Le nom est validé par l'API. Un nouvel identifiant de PDF correspond à
+        # un téléchargement distinct ; le même nom est idempotent (retry).
+        new = {"id":str(uuid4()), "owner_id":owner, "filename":filename, "downloaded_at":utcnow()}
+        try:
+            with self.engine.begin() as conn:
+                conn.execute(insert(report_downloads).values(**new))
+        except IntegrityError:
+            with self.engine.connect() as conn:
+                row = conn.execute(select(report_downloads).where(
+                    report_downloads.c.owner_id == owner,
+                    report_downloads.c.filename == filename)).mappings().first()
+            if row is None:
+                raise
+            return self._report_summary(row)
+        return self._report_summary(new)
+
+    def list_report_downloads(self, owner, limit, offset):
+        self.ensure()
+        with self.engine.connect() as conn:
+            rows = conn.execute(select(report_downloads).where(report_downloads.c.owner_id == owner)
+                                .order_by(report_downloads.c.downloaded_at.desc(), report_downloads.c.id.desc())
+                                .offset(offset).limit(limit+1)).mappings().all()
+        return {"items":[self._report_summary(row) for row in rows[:limit]], "has_more":len(rows)>limit}
+
+    def remove_report_download(self, owner, id):
+        self.ensure()
+        with self.engine.begin() as conn:
+            result = conn.execute(delete(report_downloads).where(report_downloads.c.owner_id == owner,
+                                                                report_downloads.c.id == id))
+        return bool(result.rowcount)

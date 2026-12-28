@@ -2,7 +2,7 @@
 import re
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.config import settings
 from app.services.accounts import AUTH_HOURS, DuplicateAccount, InvalidCredentials
@@ -114,3 +114,29 @@ def delete_history(sid: str, request: Request):
     owner = account(request)
     if not request.app.state.accounts.remove(owner["id"], archive_id(sid)):
         raise HTTPException(404, "Conversation introuvable")
+
+class DownloadRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    filename: str = Field(pattern=r"^MedAI-bilan-[0-9]{8}-[0-9]{6}-[a-f0-9]{12}\.pdf$", max_length=80)
+
+@router.get("/reports/history")
+def list_report_history(request: Request, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0)):
+    owner = account(request)
+    return request.app.state.accounts.list_report_downloads(owner["id"], limit, offset)
+
+@router.post("/reports/history", status_code=201)
+def record_report_history(body: DownloadRecord, request: Request):
+    require_action(request)
+    owner = account(request)
+    return request.app.state.accounts.record_report_download(owner["id"], body.filename)
+
+@router.delete("/reports/history/{id}", status_code=204)
+def delete_report_history(id: str, request: Request):
+    require_action(request)
+    owner = account(request)
+    try:
+        rid = str(UUID(id))
+    except ValueError:
+        raise HTTPException(404, "Bilan introuvable")
+    if not request.app.state.accounts.remove_report_download(owner["id"], rid):
+        raise HTTPException(404, "Bilan introuvable")

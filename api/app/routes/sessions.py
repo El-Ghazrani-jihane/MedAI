@@ -172,8 +172,11 @@ def get_bilan_pdf(session_id: str, request: Request, revision: int, token: str =
     s = session(request, session_id, token)
     check_revision(s, revision)
     content = render_bilan(bilan(s), s.language)
+    from datetime import datetime, timezone
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    filename = f"MedAI-bilan-{stamp}-{uuid4().hex[:12]}.pdf"
     return Response(content, media_type="application/pdf", headers={
-        "Content-Disposition": 'attachment; filename="MedAI-bilan.pdf"',
+        "Content-Disposition": f'attachment; filename="{filename}"',
         "Cache-Control": "no-store", "Pragma":"no-cache"})
 
 @router.delete("/sessions/{session_id}", status_code=204)

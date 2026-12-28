@@ -98,7 +98,7 @@ def check_accounts_db(engine=None) -> None:
     from uuid import uuid4
     from secrets import token_urlsafe
     from sqlalchemy import delete
-    from app.services.accounts import AccountStore, users, tokens, conversations, messages
+    from app.services.accounts import AccountStore, users, tokens, conversations, messages, report_downloads
     from app.schemas.agent import SessionState
     from app.agent.graph import now, public_view
     if engine is None:
@@ -122,6 +122,12 @@ def check_accounts_db(engine=None) -> None:
         archive = AccountStore(engine).detail(owner["id"], state.id)
         if len(archive["messages"]) != 3 or store.detail(other["id"], state.id) is not None:
             raise RuntimeError("Historique privé ou persistance non conforme")
+        filename = f"MedAI-bilan-20000101-000000-{uuid4().hex[:12]}.pdf"
+        report = store.record_report_download(owner["id"], filename)
+        if AccountStore(engine).list_report_downloads(owner["id"], 50, 0)["items"] != [report] or store.list_report_downloads(other["id"], 50, 0)["items"]:
+            raise RuntimeError("Historique des bilans non conforme")
+        if store.remove_report_download(other["id"], report["id"]) or not store.remove_report_download(owner["id"], report["id"]):
+            raise RuntimeError("Isolation des bilans non conforme")
         store.revoke(auth)
         if store.identify(auth) is not None:
             raise RuntimeError("Jeton non révoqué")
@@ -135,9 +141,10 @@ def check_accounts_db(engine=None) -> None:
                 if ids:
                     conn.execute(delete(messages).where(messages.c.conversation_id.in_([row["id"] for row in ids])))
                 conn.execute(delete(conversations).where(conversations.c.owner_id.in_(owners)))
+                conn.execute(delete(report_downloads).where(report_downloads.c.owner_id.in_(owners)))
                 conn.execute(delete(tokens).where(tokens.c.owner_id.in_(owners)))
                 conn.execute(delete(users).where(users.c.id.in_(owners)))
-    print(json.dumps({"accounts": "ok", "history": "ok", "owner_isolation": "ok", "test_data_removed": True}), flush=True)
+    print(json.dumps({"accounts": "ok", "history": "ok", "report_history": "ok", "owner_isolation": "ok", "test_data_removed": True}), flush=True)
 
 
 def check_accounts_http(base="http://frontend") -> None:
@@ -147,7 +154,7 @@ def check_accounts_http(base="http://frontend") -> None:
     import httpx
     from sqlalchemy import delete, select
     from app.database import engine
-    from app.services.accounts import users, tokens, conversations, messages
+    from app.services.accounts import users, tokens, conversations, messages, report_downloads
     email = f"test-{uuid4()}@example.invalid"
     credentials = {"email": email, "password": token_urlsafe(24)}
     action = {"X-MedAI-Action": "1"}
@@ -171,6 +178,14 @@ def check_accounts_http(base="http://frontend") -> None:
                          json={"kind":"text","value":"Bonjour","revision":state["revision"]})
             if not state.get("history_saved"):
                 raise RuntimeError("Conversation non archivée")
+            import re
+            client.cookies.clear()
+            pdf = client.get(f"/v1/sessions/{session_id}/bilan/pdf",headers=session_headers,params={"revision":state["revision"]})
+            pdf.raise_for_status()
+            match = re.fullmatch(r'attachment; filename="(MedAI-bilan-[0-9]{8}-[0-9]{6}-[a-f0-9]{12}\.pdf)"',pdf.headers.get("content-disposition",""))
+            if not pdf.content.startswith(b"%PDF-") or not match:
+                raise RuntimeError("Export PDF non conforme")
+            report = call("POST", "/reports/history", auth, json={"filename":match.group(1)})
             call("POST", "/accounts/logout", auth)
             client.cookies.clear()
             if client.get("/v1/accounts/me", headers=auth).status_code != 401:
@@ -181,6 +196,9 @@ def check_accounts_http(base="http://frontend") -> None:
             detail = call("GET", f"/history/{session_id}", auth2)
             if not any(item["id"] == session_id for item in history) or len(detail["messages"]) < 3:
                 raise RuntimeError("Historique absent après reconnexion")
+            if call("GET", "/reports/history", auth2)["items"] != [report]:
+                raise RuntimeError("Bilan absent après reconnexion")
+            call("DELETE", "/reports/history/"+report["id"], auth2)
             call("DELETE", f"/history/{session_id}", auth2)
             call("POST", "/accounts/logout", auth2)
         finally:
@@ -195,9 +213,10 @@ def check_accounts_http(base="http://frontend") -> None:
                         if ids:
                             conn.execute(delete(messages).where(messages.c.conversation_id.in_(ids)))
                         conn.execute(delete(conversations).where(conversations.c.owner_id == owner))
+                        conn.execute(delete(report_downloads).where(report_downloads.c.owner_id == owner))
                         conn.execute(delete(tokens).where(tokens.c.owner_id == owner))
                         conn.execute(delete(users).where(users.c.id == owner))
-    print(json.dumps({"http_auth":"ok","cookie_required":False,"history_after_relogin":"ok","test_data_removed":True}), flush=True)
+    print(json.dumps({"http_auth":"ok","cookie_required":False,"history_after_relogin":"ok","report_history_after_relogin":"ok","test_data_removed":True}), flush=True)
 
 
 def check_ollama() -> None:

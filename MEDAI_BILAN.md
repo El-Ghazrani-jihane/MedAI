@@ -46,6 +46,29 @@ archivé par le serveur : seul l'utilisateur choisit où le sauvegarder et
 avec qui le partager. Télécharger avant de terminer la session.
 Les données de santé et de localisation doivent rester confidentielles.
 
+## Historique des bilans (3.3.1)
+
+L'icône de document avec horloge dans la barre supérieure ouvre la liste des
+téléchargements, sans fermer la conversation active ni la sidebar. Chaque
+export a un nom de fichier unique, daté en UTC ; la liste affiche la date et
+l'heure locales de la demande de téléchargement. Un navigateur ne permet pas
+de vérifier si l'utilisateur a effectivement conservé le fichier sur disque.
+
+Avec un compte, seuls le nom et la date sont enregistrés dans PostgreSQL
+(table `medai_report_downloads`, créée automatiquement). Cette liste est
+indépendante de l'historique des conversations et peut être supprimée entrée
+par entrée. En mode invité, elle est temporaire, limitée à l'onglet jusqu'au
+rechargement ou à la connexion. Les anciens PDF téléchargés avant cette
+version ne peuvent pas être recensés automatiquement.
+
+Le PDF lui-même reste dans le dossier de téléchargements de l'appareil.
+Il n'est jamais stocké dans le journal, et la suppression d'une entrée
+n'efface pas le fichier local. Le journal ne permet pas de récupérer un PDF
+qui a été effacé du disque. Aucun nom de patient, contenu clinique, GPS ou
+identifiant de session n'y est enregistré. Si la base de données est
+indisponible, le téléchargement reste possible et l'interface signale que
+l'entrée n'a pas pu être enregistrée.
+
 ## Mise à jour Windows
 
 Démarrer Docker Desktop puis, depuis le dépôt :
