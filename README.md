@@ -190,3 +190,11 @@ pour les comptes par défaut, avec réglage global de confidentialité.
 - Mise à jour sans réindexation : depuis la branche `agentAi`, exécuter `scripts/update-medai-chat.ps1`. Ouvrir `http://127.0.0.1:5173/`.
 
 La version 3.2 ne modifie ni les fiches médicales ni la collection documentaire. Le guidage est conditionné par les fiches approuvées ; voir [GUIDAGE_A_VALIDER.md](GUIDAGE_A_VALIDER.md).
+
+### Mode formation (démonstration académique)
+
+Le parcours `/formation` propose six exercices fictifs adultes, avec
+questions et réponses pédagogiques fixes et liens sources (ERC 2025,
+Croix-Rouge, NHS, American Stroke Association). Il est distinct du chat
+d'urgence : sans LLM, sans données de patients, sans publication de
+protocole ni activation d'un RAG clinique. Voir [FORMATION_MEDAI.md](FORMATION_MEDAI.md).

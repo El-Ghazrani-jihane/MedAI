@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
+import Training from './Training.jsx'
 
 // Les paramètres de campagne ne participent pas au fonctionnement de MedAI.
 const url = new URL(window.location.href)
@@ -13,7 +14,7 @@ if (before !== url.search) window.history.replaceState(window.history.state, '',
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App />
+    {url.pathname.replace(/\/$/, "") === "/formation" ? <Training /> : <App />}
   </StrictMode>,
 )
 
