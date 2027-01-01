@@ -31,16 +31,25 @@ ne sont pas repris. Aucune prescription, posologie ou diagnostic.
 Les liens sont ouverts à la demande de l'utilisateur ; aucun envoi
 de données à ces sites depuis le mode formation.
 
-## Implémentation et démonstration
+## Intégration dans le chatbot
 
-- `frontend/src/trainingCases.js` : catalogue fixe de cas fictifs,
-  périmètres, questions, réponses, références et progression déterministe.
-- `frontend/src/Training.jsx` : interface locale autonome, sans appel
-  au backend, à Qdrant, au LLM, au micro ou à la géolocalisation.
-- `/formation` : route évaluée avant de monter `App`, donc sans session
-  de secours, authentification ou historique. Le lien figure sur l'accueil.
-- `npm test` : vérification technique du catalogue et de la progression.
-  Cela ne démontre ni l'efficacité médicale ni la validation clinique.
+- `frontend/src/trainingCases.js` : catalogue fixe de cas fictifs, sources
+  et étapes pédagogiques.
+- `frontend/src/learningDialogue.js` : dialogue local déterministe, sélection
+  uniquement par une demande d'apprentissage explicite, progression,
+  répétition et arrêt sur texte non reconnu. Les messages d'urgence ne
+  sélectionnent pas un exercice.
+- `frontend/src/LearningChat.jsx` : conversation dans l'interface principale
+  de MedAI, avec bulles de dialogue et sources à chaque réponse. Les
+  messages restent en mémoire du navigateur ; ils ne créent pas de session
+  de secours, de bilan, d'historique persistant, ni d'appel à Qdrant/LLM.
+- `/formation` : ouvre le chat d'apprentissage au sein d'`App`. Les
+  contrôles locaux habituels de compte et de santé de l'application
+  peuvent continuer, mais ne reçoivent pas les messages d'apprentissage.
+  La langue, le micro, le TTS et la collecte GPS du chat d'urgence ne
+  s'appliquent pas à ce mode français.
+- `npm test` : vérifications techniques des sources, de la progression
+  et de la séparation du dialogue. Pas de validation clinique.
 
 Dans PowerShell, avec Docker Desktop démarré :
 
@@ -49,12 +58,19 @@ git pull origin agentAi
 docker compose up -d --build frontend
 ```
 
-Ouvrir http://127.0.0.1:5173/formation et faire Ctrl+F5.
-Aucune réindexation des PDF ni téléchargement de modèle n'est nécessaire
-pour ces modifications du frontend (la construction peut réutiliser les
-couches Docker précédentes).
+Sur l'accueil http://127.0.0.1:5173/ (Ctrl+F5), saisir par exemple
+`Je veux apprendre le massage cardiaque` ou cliquer sur **Apprendre
+les gestes avec MedAI — simulation**. Les commandes `suivant` et
+`répéter` avancent ou répètent le parcours fictif. Les six exercices
+restent également accessibles via http://127.0.0.1:5173/formation.
 
-Lors de la soutenance, présenter le mode formation comme une démonstration
-du **principe** de guidage documentaire séquentiel, et non comme un RAG
-clinique actif. Pour ce dernier, la collection `medai_protocols_v1` doit
-être alimentée par des fiches véritablement validées et signées.
+Le mode apprentissage doit être arrêté avant de commencer une session
+d'urgence. Un texte non reconnu suspend le parcours et rappelle de
+contacter les secours si la situation est réelle. Il ne génère aucune
+consigne en réponse à l'interprétation de symptômes.
+
+Lors de la soutenance, présenter ce mode comme une démonstration du
+**principe** des réponses documentées séquentielles dans un dialogue, et
+non comme un RAG clinique actif. L'approbation du projet académique ne
+constitue pas une certification médicale ; la collection
+`medai_protocols_v1` n'est pas modifiée.

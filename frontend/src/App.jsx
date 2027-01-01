@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import './App.css'
+import LearningChat from './LearningChat.jsx'
+import { matchLearningScenario } from './learningDialogue.js'
 import Accounts, { ArchiveView, accountLabels, accountRequest, accountAuthHeaders } from './Accounts.jsx'
 import Sidebar, { sidebarLabels } from './Sidebar.jsx'
 import ReportHistory, { ReportIcon, reportHistoryLabels } from './ReportHistory.jsx'
@@ -24,7 +26,8 @@ const careCopy={
 const ids=['arret_cardiaque','etouffement','hemorragie','brulure','inconscience','avc']
 const emergency = [{number:'141',fr:'SAMU',ar:'الإسعاف الطبي',darija:'SAMU'}, {number:'15',fr:'Protection civile',ar:'الوقاية المدنية',darija:'الوقاية المدنية'}, {number:'112',fr:'Urgence mobile',ar:'طوارئ الهاتف المحمول',darija:'طوارئ الهاتف'}]
 
-function App(){
+function App({initialLearning=false}){
+  const [learning,setLearning]=useState(()=>initialLearning?{prompt:""}:null)
   const [lang,setLang]=useState('fr')
   const [voiceEnabled,setVoiceEnabled]=useState(()=>{try{return localStorage.getItem('medai.voice.enabled')==='1'}catch{return false}})
   const voiceEnabledRef=useRef(voiceEnabled)
@@ -65,12 +68,27 @@ function App(){
   const c=careCopy[lang]
   const t={...labels[lang],...conversationLabels[lang],input:c.desc,report:c.report}
   const nav=sidebarLabels(lang)
+  function exitLearning(){
+    setLearning(null)
+    if(window.location.pathname.replace(/\/$/,"")==="/formation")window.history.replaceState(window.history.state,"","/")
+  }
+  function openLearning(prompt=""){
+    if(s||busy||recording||reportBusy||accountBusy)return
+    clearApprovedPlayback();setReportsOpen(false);setSelectedArchive(null);setAccountOpen(null);setSidebarOpen(false);setText("");setError("")
+    setLearning({prompt})
+    if(window.location.pathname!=="/formation")window.history.replaceState(window.history.state,"","/formation")
+  }
+  function submitLanding(){
+    if(!text.trim())return
+    if(matchLearningScenario(text)){openLearning(text);return}
+    start(text)
+  }
   function refreshArchives(){setArchiveRefresh(value=>value+1)}
   useEffect(()=>{let live=true;if(!account){setArchives([]);return}accountRequest('/history').then(items=>{if(live)setArchives(items)}).catch(()=>{});return()=>{live=false}},[account?.email,s?.revision,archiveRefresh])
   function preference(value){setSaveHistory(value);try{localStorage.setItem('medai.archive.disabled',value?'0':'1')}catch{}}
-  function showHistory(id){if(s||busy||recording||!account)return;setReportsOpen(false);setSelectedArchive(id);setSidebarOpen(false);setAccountOpen(null)}
-  function openAccount(mode){if(s||busy||recording||reportBusy)return;setReportsOpen(false);clearApprovedPlayback();setSelectedArchive(null);setAccountOpen(mode);setSidebarOpen(false)}
-  async function logout(){if(accountBusy||busy||recording||reportBusy)return;setAccountBusy(true);setError('');try{await accountRequest('/accounts/logout','POST');clearApprovedPlayback();setAccount(null);setReportsOpen(false);setGuestReports([]);setAccountOpen(null);setSelectedArchive(null);setArchives([]);setSessionArchived(false);setHistoryWarning(false);setSidebarOpen(false)}catch{setError(a.unavailable)}finally{setAccountBusy(false)}}
+  function showHistory(id){if(s||busy||recording||!account)return;exitLearning();setReportsOpen(false);setSelectedArchive(id);setSidebarOpen(false);setAccountOpen(null)}
+  function openAccount(mode){if(s||busy||recording||reportBusy)return;exitLearning();setReportsOpen(false);clearApprovedPlayback();setSelectedArchive(null);setAccountOpen(mode);setSidebarOpen(false)}
+  async function logout(){if(accountBusy||busy||recording||reportBusy)return;setAccountBusy(true);setError('');try{await accountRequest('/accounts/logout','POST');clearApprovedPlayback();exitLearning();setAccount(null);setReportsOpen(false);setGuestReports([]);setAccountOpen(null);setSelectedArchive(null);setArchives([]);setSessionArchived(false);setHistoryWarning(false);setSidebarOpen(false)}catch{setError(a.unavailable)}finally{setAccountBusy(false)}}
   useEffect(()=>{const el=chatHistory.current;if(el)el.scrollTop=el.scrollHeight},[history,busy,reportsOpen])
   useEffect(()=>{let active=true;const refresh=()=>fetch('/v1/health',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(h=>{if(active)setHealth(h)}).catch(()=>{if(active)setHealth(null)});refresh();const interval=setInterval(refresh,30000);return()=>{active=false;clearInterval(interval)}},[])
   function append(role,content,protocol=null,responseMs=null){const id=++sequence.current;setHistory(old=>[...old,{id,role,content,protocol,responseMs}])}
@@ -216,7 +234,7 @@ function App(){
     finally{sending.current=false;setBusy(false)}
   }
   async function start(initial='',recordVoice=false){
-    if(sending.current)return
+    if(learning||sending.current)return
     let created=null
     await perform(async()=>{
       setHistoryWarning(false);setReportsOpen(false)
@@ -290,7 +308,7 @@ function App(){
     }catch{stream.current?.getTracks().forEach(track=>track.stop());recordingLock.current=false;setRecording(false);setError(t.unavailable)}
   }
   async function close(){clearApprovedPlayback();await perform(async()=>{await request('/sessions/'+s.session_id,'DELETE');setS(null);setToken('');setReport(null);setText('');setLandmark('');setHistory([]);setHistoryWarning(false);setSessionArchived(false);setAccountOpen(null);setSelectedArchive(null);refreshArchives()})}
-  async function newConversation(){setReportsOpen(false);setSidebarOpen(false);setAccountOpen(null);setSelectedArchive(null);if(s)await close();else{setText('');setHistory([]);setError('')}}
+  async function newConversation(){exitLearning();setReportsOpen(false);setSidebarOpen(false);setAccountOpen(null);setSelectedArchive(null);if(s)await close();else{setText('');setHistory([]);setError('')}}
   if(accountOpen&&!account&&!s)return <Accounts key={accountOpen} initialMode={accountOpen} lang={lang} onAccount={user=>{setReportsOpen(false);setGuestReports([]);setArchives([]);setAccount(user);setAccountOpen(null);setSelectedArchive(null);setError('')}} onClose={()=>setAccountOpen(null)}/>
   return <div className={'workspace '+(!account?'guest-workspace':'')} dir={lang==='fr'?'ltr':'rtl'} lang={lang==='fr'?'fr':'ar'}>
     {account&&sidebarOpen&&<button className="sidebar-backdrop" onClick={()=>setSidebarOpen(false)} aria-label={nav.close}/>}
@@ -300,20 +318,20 @@ function App(){
       {account&&<button className="mobile-menu" onClick={()=>setSidebarOpen(true)} aria-label={nav.open}>☰</button>}
       <div className="brand">{!account&&<img className="brand-mark medai-logo" src="/medai-192.png" alt="" aria-hidden="true"/>}<div><strong>{account?voiceCopy.home:'MedAI'}</strong><small>{t.sub}</small></div></div>
       <div className="header-actions">
-        <label className="language"><span>{t.language}</span><select value={lang} onChange={e=>{clearApprovedPlayback();setLang(e.target.value)}} disabled={!!s||busy}><option value="fr">Français</option><option value="ar">العربية</option><option value="darija">الدارجة</option></select></label>
-        <div className="voice-preference" role="group" aria-label={voiceCopy.label}><span className="voice-label">{voiceCopy.label}</span><div className="voice-segments"><button aria-pressed={!voiceEnabled} onClick={()=>changeVoice(false)}>{voiceCopy.text}</button><button aria-pressed={voiceEnabled} onClick={()=>changeVoice(true)} title={voiceCopy.source}>◖)) {voiceCopy.voice}</button></div></div>
-        <button className={'reports-nav '+(reportsOpen?'reports-nav-active':'')} aria-label={rh.title} title={rh.title} aria-pressed={reportsOpen} disabled={busy||recording||accountBusy} onClick={()=>{if(reportsOpen){setReportsOpen(false);return}clearApprovedPlayback();setSelectedArchive(null);setReportsOpen(true);setSidebarOpen(false)}}><ReportIcon/></button>
+        <label className="language"><span>{t.language}</span><select value={lang} onChange={e=>{clearApprovedPlayback();setLang(e.target.value)}} disabled={!!s||busy||!!learning}><option value="fr">Français</option><option value="ar">العربية</option><option value="darija">الدارجة</option></select></label>
+        {!learning&&<div className="voice-preference" role="group" aria-label={voiceCopy.label}><span className="voice-label">{voiceCopy.label}</span><div className="voice-segments"><button aria-pressed={!voiceEnabled} onClick={()=>changeVoice(false)}>{voiceCopy.text}</button><button aria-pressed={voiceEnabled} onClick={()=>changeVoice(true)} title={voiceCopy.source}>◖)) {voiceCopy.voice}</button></div></div>}
+        <button className={'reports-nav '+(reportsOpen?'reports-nav-active':'')} aria-label={rh.title} title={rh.title} aria-pressed={reportsOpen} disabled={busy||recording||accountBusy} onClick={()=>{exitLearning();if(reportsOpen){setReportsOpen(false);return}clearApprovedPlayback();setSelectedArchive(null);setReportsOpen(true);setSidebarOpen(false)}}><ReportIcon/></button>
         {!account&&!s&&<div className="guest-actions"><button className="secondary" disabled={busy} onClick={()=>openAccount('login')}>{a.login}</button><button className="primary" disabled={busy} onClick={()=>openAccount('register')}>{a.register}</button></div>}
       </div>
     </header>
     <main className={s?"session-main":""}>
       
-      <section className="emergency" aria-label={t.call}><div className="emergency-heading"><span aria-hidden="true">!</span><div><h2>{t.call}</h2><p>{t.loud}</p></div></div><div className="numbers">{emergency.map(e=><a key={e.number} href={'tel:'+e.number}><strong>{e.number}</strong><small>{e[lang]}</small></a>)}</div>{s&&<button className="call-confirm" disabled={busy||recording||s.call_confirmed} onClick={()=>{setReportsOpen(false);turn('call_confirm')}}>{s.call_confirmed?'✓ '+t.callDone:t.confirmCall}</button>}</section>
+      <section className="emergency" aria-label={learning?"En cas d’urgence réelle":t.call}><div className="emergency-heading"><span aria-hidden="true">!</span><div><h2>{learning?"En cas d’urgence réelle":t.call}</h2><p>{learning?"Appelez les secours et suivez le régulateur. Aucun appel à effectuer pour un exercice fictif.":t.loud}</p></div></div><div className="numbers">{emergency.map(e=><a key={e.number} href={'tel:'+e.number}><strong>{e.number}</strong><small>{e[lang]}</small></a>)}</div>{s&&<button className="call-confirm" disabled={busy||recording||s.call_confirmed} onClick={()=>{setReportsOpen(false);turn('call_confirm')}}>{s.call_confirmed?'✓ '+t.callDone:t.confirmCall}</button>}</section>
       {error&&<p className="error" role="alert">{error}</p>}
       {historyWarning&&<p className="history-warning" role="status">{a.failed}</p>}
-      {reportsOpen?<ReportHistory key={account?.email||'guest'} lang={lang} account={account} guestItems={guestReports} onRemoveGuest={id=>setGuestReports(old=>old.filter(item=>item.id!==id))} refresh={reportHistoryRefresh} onBack={()=>setReportsOpen(false)}/>:account&&selectedArchive&&!s?<ArchiveView key={selectedArchive} lang={lang} id={selectedArchive} onClose={()=>setSelectedArchive(null)} onHistoryChanged={refreshArchives}/>:!s?<section className="welcome"><div className="welcome-top"><img className="welcome-mark medai-logo" src="/medai-192.png" alt="" aria-hidden="true"/><h1>{voiceCopy.welcome}</h1><p className="welcome-copy">{t.hint}</p></div>
-      <form className="composer landing-composer" onSubmit={e=>{e.preventDefault();if(text.trim())start(text)}}><textarea value={text} onChange={e=>setText(e.target.value)} placeholder={t.input} aria-label={t.input} maxLength={1000} disabled={busy} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();if(text.trim())start(text)}}}/><div><div className="composer-actions"><button type="button" className="secondary" disabled={busy} onClick={()=>start()}>{account?t.start:a.guest}</button><button type="button" className="voice-action" disabled={busy||!health?.asr_model_ready} onClick={()=>start('',true)}>🎙 {local.voiceStart}</button></div><button className="primary" disabled={busy||!text.trim()}>{busy?t.waiting:t.send} ↑</button></div></form>
-      <a className="training-entry" href="/formation">{lang==='fr'?'Découvrir les gestes — simulation pédagogique (FR)':lang==='ar'?'تدريب تعليمي — محاكاة بالفرنسية':'تدريب تعليمي — محاكاة بالفرنسية'}</a>
+      {learning&&!s?<LearningChat initialPrompt={learning.prompt} onExit={exitLearning}/>:reportsOpen?<ReportHistory key={account?.email||'guest'} lang={lang} account={account} guestItems={guestReports} onRemoveGuest={id=>setGuestReports(old=>old.filter(item=>item.id!==id))} refresh={reportHistoryRefresh} onBack={()=>setReportsOpen(false)}/>:account&&selectedArchive&&!s?<ArchiveView key={selectedArchive} lang={lang} id={selectedArchive} onClose={()=>setSelectedArchive(null)} onHistoryChanged={refreshArchives}/>:!s?<section className="welcome"><div className="welcome-top"><img className="welcome-mark medai-logo" src="/medai-192.png" alt="" aria-hidden="true"/><h1>{voiceCopy.welcome}</h1><p className="welcome-copy">{t.hint}</p></div>
+      <form className="composer landing-composer" onSubmit={e=>{e.preventDefault();submitLanding()}}><textarea value={text} onChange={e=>setText(e.target.value)} placeholder={t.input} aria-label={t.input} maxLength={1000} disabled={busy} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();submitLanding()}}}/><div><div className="composer-actions"><button type="button" className="secondary" disabled={busy} onClick={()=>start()}>{account?t.start:a.guest}</button><button type="button" className="voice-action" disabled={busy||!health?.asr_model_ready} onClick={()=>start('',true)}>🎙 {local.voiceStart}</button></div><button className="primary" disabled={busy||!text.trim()}>{busy?t.waiting:t.send} ↑</button></div></form>
+      <button type="button" className="training-entry" disabled={busy||recording||accountBusy||reportBusy} onClick={()=>openLearning()}>{lang==='fr'?'Apprendre les gestes avec MedAI — simulation (FR)':lang==='ar'?'تدريب تعليمي — محاكاة بالفرنسية':'تدريب تعليمي — محاكاة بالفرنسية'}</button>
 </section>:<>
       <div className="session-layout">
       <section className="panel chat" aria-label={t.conversation}>

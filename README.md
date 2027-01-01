@@ -193,8 +193,10 @@ La version 3.2 ne modifie ni les fiches médicales ni la collection documentaire
 
 ### Mode formation (démonstration académique)
 
-Le parcours `/formation` propose six exercices fictifs adultes, avec
-questions et réponses pédagogiques fixes et liens sources (ERC 2025,
-Croix-Rouge, NHS, American Stroke Association). Il est distinct du chat
-d'urgence : sans LLM, sans données de patients, sans publication de
-protocole ni activation d'un RAG clinique. Voir [FORMATION_MEDAI.md](FORMATION_MEDAI.md).
+Le chat d’apprentissage intégré à MedAI (`/formation`) propose six
+exercices fictifs adultes, avec réponses pédagogiques fixes et liens sources (ERC 2025,
+Croix-Rouge, NHS, American Stroke Association). Depuis l’accueil, une
+demande explicite comme « Je veux apprendre le massage cardiaque »
+ouvre ce mode. Il est distinct du chat d’urgence : sans LLM, sans
+données de patients, sans publication de protocole ni activation d’un
+RAG clinique. Voir [FORMATION_MEDAI.md](FORMATION_MEDAI.md).
