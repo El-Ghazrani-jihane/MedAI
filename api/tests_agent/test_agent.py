@@ -101,9 +101,9 @@ class AgentTests(unittest.TestCase):
 
     def test_conversation_collects_bilan_without_clinical_guidance(self):
         for language, replies in [
-            ("fr", ["Adulte", "Oui", "Non"]),
-            ("ar", ["بالغ", "نعم", "لا"]),
-            ("darija", ["كبير", "آه", "لا"]),
+            ("fr", ["Non", "Oui", "Adulte"]),
+            ("ar", ["لا", "نعم", "بالغ"]),
+            ("darija", ["لا", "آه", "كبير"]),
         ]:
             with self.subTest(language=language):
                 self.s = self.client.post("/v1/sessions", json={"language": language}).json()
@@ -115,7 +115,7 @@ class AgentTests(unittest.TestCase):
                 self.turn("scenario", "arret_cardiaque")
                 self.assertTrue(self.s["subject_question"])
                 self.turn("subject","other")
-                for field, reply in zip(("victim", "consciousness", "breathing_normal"), replies):
+                for field, reply in zip(("breathing_normal", "consciousness", "victim"), replies):
                     self.assertEqual(self.s["observation_question"], field)
                     self.assertTrue(self.s["observation_options"])
                     self.assertEqual(self.turn("text", reply).status_code, 200)
@@ -131,6 +131,8 @@ class AgentTests(unittest.TestCase):
         self.turn("text", "Simulation")
         self.turn("scenario", "arret_cardiaque")
         self.turn("subject","other")
+        self.turn("text","oui")
+        self.turn("text","oui")
         self.assertEqual(self.s["observation_question"], "victim")
         self.turn("text", "Je ne sais pas, peut-être enfant ou adulte")
         self.assertEqual(self.s["victim"], "inconnu")

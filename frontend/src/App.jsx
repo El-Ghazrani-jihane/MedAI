@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import LearningChat from './LearningChat.jsx'
 import { matchLearningScenario } from './learningDialogue.js'
+import { matchHealthInfo } from './healthInformation.js'
 import Accounts, { ArchiveView, accountLabels, accountRequest, accountAuthHeaders } from './Accounts.jsx'
 import Sidebar, { sidebarLabels } from './Sidebar.jsx'
 import ReportHistory, { ReportIcon, reportHistoryLabels } from './ReportHistory.jsx'
@@ -80,7 +81,7 @@ function App({initialLearning=false}){
   }
   function submitLanding(){
     if(!text.trim())return
-    if(matchLearningScenario(text)){openLearning(text);return}
+    if(matchLearningScenario(text)||matchHealthInfo(text)){openLearning(text);return}
     start(text)
   }
   function refreshArchives(){setArchiveRefresh(value=>value+1)}
@@ -160,6 +161,7 @@ function App({initialLearning=false}){
       t.confirmCall+': '+(r.call_confirmed?c.callYes:c.callNo),
       t.landmark+': '+(r.location_reported?.landmark||c.unknown),
       ({fr:'GPS de l’appareil (à vérifier)',ar:'موقع الجهاز (تحقق منه)',darija:'موقع الجهاز (تأكد منو)'}[lang])+': '+(r.location_reported?.latitude!=null?r.location_reported.latitude+', '+r.location_reported.longitude:c.unknown),
+      ...(r.case_observations||[]).map(item=>item.question+' '+value(item.answer)),
       c.circumstances+': '+(r.circumstances_reported||c.unknown),
       c.steps+': '+(r.confirmed_steps?.length||0),
       c.startTime+' (UTC): '+r.started_at,
@@ -331,7 +333,7 @@ function App({initialLearning=false}){
       {historyWarning&&<p className="history-warning" role="status">{a.failed}</p>}
       {learning&&!s?<LearningChat initialPrompt={learning.prompt} onExit={exitLearning}/>:reportsOpen?<ReportHistory key={account?.email||'guest'} lang={lang} account={account} guestItems={guestReports} onRemoveGuest={id=>setGuestReports(old=>old.filter(item=>item.id!==id))} refresh={reportHistoryRefresh} onBack={()=>setReportsOpen(false)}/>:account&&selectedArchive&&!s?<ArchiveView key={selectedArchive} lang={lang} id={selectedArchive} onClose={()=>setSelectedArchive(null)} onHistoryChanged={refreshArchives}/>:!s?<section className="welcome"><div className="welcome-top"><img className="welcome-mark medai-logo" src="/medai-192.png" alt="" aria-hidden="true"/><h1>{voiceCopy.welcome}</h1><p className="welcome-copy">{t.hint}</p></div>
       <form className="composer landing-composer" onSubmit={e=>{e.preventDefault();submitLanding()}}><textarea value={text} onChange={e=>setText(e.target.value)} placeholder={t.input} aria-label={t.input} maxLength={1000} disabled={busy} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();submitLanding()}}}/><div><div className="composer-actions"><button type="button" className="secondary" disabled={busy} onClick={()=>start()}>{account?t.start:a.guest}</button><button type="button" className="voice-action" disabled={busy||!health?.asr_model_ready} onClick={()=>start('',true)}>🎙 {local.voiceStart}</button></div><button className="primary" disabled={busy||!text.trim()}>{busy?t.waiting:t.send} ↑</button></div></form>
-      <button type="button" className="training-entry" disabled={busy||recording||accountBusy||reportBusy} onClick={()=>openLearning()}>{lang==='fr'?'Apprendre les gestes avec MedAI — simulation (FR)':lang==='ar'?'تدريب تعليمي — محاكاة بالفرنسية':'تدريب تعليمي — محاكاة بالفرنسية'}</button>
+      <button type="button" className="training-entry" disabled={busy||recording||accountBusy||reportBusy} onClick={()=>openLearning()}>{lang==='fr'?'Information santé, médicaments et premiers secours (FR)':lang==='ar'?'تدريب تعليمي — محاكاة بالفرنسية':'تدريب تعليمي — محاكاة بالفرنسية'}</button>
 </section>:<>
       <div className="session-layout">
       <section className="panel chat" aria-label={t.conversation}>
@@ -347,6 +349,8 @@ function App({initialLearning=false}){
           {busy&&<div className="thinking" role="status">{t.thinking}</div>}
         </div>
         <div className="chat-bottom">{voiceEnabled&&(!s.protocol||s.protocol.has_audio)&&<button className="listen-button" disabled={busy||recording} onClick={()=>speakReply()}>◖)) {local.listen}</button>}{voiceEnabled&&audioNotice&&<small className="muted" role="status">{s.protocol&&!s.protocol.has_audio?voiceCopy.signedOnly:voiceCopy.audioUnavailable}</small>}
+        {!s.protocol&&s.mode==='clarify'&&s.scenario&&!s.scenario_confirmed&&!s.subject_question&&<div className="choices scenario-confirmation"><button className="primary" disabled={busy||recording} onClick={()=>turn('text',t.yes)}>{lang==='fr'?'Oui, c’est bien la situation':t.yes}</button><button className="secondary" disabled={busy||recording} onClick={()=>turn('text',t.no)}>{t.no}</button></div>}
+        {s.case_reference&&!s.protocol&&<div className="case-reference"><span>{lang==='fr'?'Documentation publique — à consulter sans retarder les secours':lang==='ar'?'مرجع عام — دون تأخير الاتصال بالطوارئ':'مرجع عام — بلا ما تأخر العيطة للإسعاف'}</span><a href={s.case_reference.url} target="_blank" rel="noopener noreferrer">{s.case_reference.name} ↗</a></div>}
         {!s.protocol&&!s.observation_question&&!s.subject_question&&!s.subject_confirmation&&<details className="scenario-picker" ><summary>{s.scenario&&!s.scenario_confirmed?t.suggestion:t.situation}</summary>
         <div className="scenario-grid">{(s.scenario_options||ids.map((id,i)=>({id,label:t.situations[i]}))).map(o=><button className={s.scenario===o.id?'scenario selected':'scenario'} key={o.id} disabled={busy||recording} onClick={()=>turn('scenario',o.id)}>{o.label}</button>)}</div></details>}
         {s.guidance_available&&!s.guidance_confirmation&&<button className="primary start-guidance" disabled={busy||recording} onClick={()=>turn('scenario',s.scenario)}>{lang==='fr'?'Démarrer le guidage':lang==='ar'?'ابدأ الإرشاد':'بدا التوجيه'}</button>}

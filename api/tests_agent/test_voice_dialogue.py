@@ -51,6 +51,11 @@ class VoiceDialogueTests(unittest.TestCase):
         self.speak("une autre personne")
         self.assertTrue(self.state["subject_confirmation"])
         self.speak("oui")
+        for expected in ("bleeding_continues","visible_wound"):
+            self.assertEqual(self.state["observation_question"],expected)
+            self.speak("oui")
+            self.assertTrue(self.state["voice_confirmation"])
+            self.speak("oui")
         self.assertEqual(self.state["observation_question"],"victim")
         self.speak("C'est un adulte")
         self.assertTrue(self.state["voice_confirmation"])

@@ -79,15 +79,15 @@ class AccountTests(unittest.TestCase):
         state=self.say(self.client,path,h,state,"Il saigne, test@example.test")
         state=self.say(self.client,path,h,state,"oui")
         self.assertTrue(state["scenario_confirmed"])
-        self.assertEqual(state["observation_question"],"victim")
-        for answer in ("C'est un adulte","Il me répond","Il respire normalement"):
+        self.assertEqual(state["observation_question"],"bleeding_continues")
+        for answer in ("oui","oui","C'est un adulte","Il me répond","Il respire normalement"):
             state=self.say(self.client,path,h,state,answer)
             self.assertTrue(state["history_saved"])
         self.assertIn("Bilan",state["message"])
         self.assertEqual(self.client.post(path+"/position",headers=h,json={"latitude":35,"longitude":-6,"revision":state["revision"]}).status_code,200)
         sid=path.split("/")[-1]
         archive=self.client.get("/v1/history/"+sid).json()
-        self.assertEqual(len(archive["messages"]),11)
+        self.assertEqual(len(archive["messages"]),15)
         self.assertNotIn("test@example.test",str(archive))
         self.assertNotIn("latitude",str(archive))
         self.assertEqual(self.client.delete(path,headers=h).status_code,204)
@@ -202,9 +202,9 @@ class AccountTests(unittest.TestCase):
 
     def test_conversation_three_languages(self):
         for lang,confirm,answers in [
-            ("fr","oui",["C'est un adulte","Il me répond","Il respire normalement"]),
-            ("ar","نعم",["شخص بالغ","يستجيب","يتنفس بشكل طبيعي"]),
-            ("darija","آه",["راجل كبير","كيجاوب","كيتنفس عادي"]),
+            ("fr","oui",["oui","oui","C'est un adulte","Il me répond","Il respire normalement"]),
+            ("ar","نعم",["نعم","نعم","شخص بالغ","يستجيب","يتنفس بشكل طبيعي"]),
+            ("darija","آه",["آه","آه","راجل كبير","كيجاوب","كيتنفس عادي"]),
         ]:
             state,path,h=self.begin(self.client,language=lang)
             state=self.say(self.client,path,h,state,"Simulation")

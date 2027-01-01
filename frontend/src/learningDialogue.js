@@ -1,6 +1,7 @@
 // Dialogue d'apprentissage local : commandes pédagogiques explicites uniquement.
 // Ne jamais utiliser ce module pour interpréter une urgence ou sélectionner une fiche clinique.
 import { trainingCases, advanceTraining } from './trainingCases.js'
+import {matchHealthInfo,healthInfoMessage} from './healthInformation.js'
 
 function normalize(text) {
   const value=String(text??'').trim()
@@ -43,7 +44,7 @@ export function matchLearningScenario(text) {
 
 export function newLearningDialogue() {
   return { caseId:null, index:null, paused:false, done:false, messages:[
-    { role:'assistant', text:'Bienvenue dans le chat d’apprentissage. Choisissez un cas fictif adulte ou écrivez « Je veux apprendre le massage cardiaque ». Je vous présenterai une réponse sourcée à la fois. En cas d’urgence réelle, quittez cet exercice et contactez les secours.' },
+    { role:'assistant', text:'Bienvenue dans l’espace Information santé et apprentissage. Demandez à quoi sert un médicament (par exemple « À quoi sert le paracétamol ? »), des conseils généraux, ou choisissez une simulation de premiers secours. Les réponses sont documentées et ne remplacent pas un professionnel de santé.' },
   ] }
 }
 
@@ -72,6 +73,9 @@ export function learningMessage(state,rawText) {
   const raw=String(rawText??'').trim()
   const value=raw.slice(0,500)
   if(!value) return state
+  const healthId=matchHealthInfo(raw)
+  if(healthId) return {...state,caseId:null,index:null,paused:false,done:false,messages:[
+    ...state.messages,{role:'user',text:value},healthInfoMessage(healthId)]}
   const exact=matchLearningScenario(raw)
   if(exact) return startCase(state,exact,value)
   const cmd=normalize(raw)
@@ -92,5 +96,5 @@ export function learningMessage(state,rawText) {
   }
   // Aucun texte libre ne devient une observation d'un patient, une classe
   // médicale ou une transition. En cas de message imprévu, suspendre l'exercice.
-  return {...state,paused:true,messages:[...messages,{role:'assistant',text:'Je ne peux pas traiter ce message comme un exercice fictif. Si vous décrivez une situation réelle, appelez les secours maintenant et suivez leurs instructions. Pour reprendre l’apprentissage, choisissez explicitement un scénario fictif.',safety:true}]}
+  return {...state,paused:true,messages:[...messages,{role:'assistant',text:'Je ne peux pas évaluer une situation personnelle dans cet espace d’information générale. Si vous décrivez une urgence réelle, appelez les secours maintenant. Pour des symptômes ou un médicament adapté à votre situation, demandez conseil à un professionnel de santé. Vous pouvez choisir une nouvelle fiche ou un scénario fictif.',safety:true}]}
 }

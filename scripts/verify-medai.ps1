@@ -43,7 +43,7 @@ try {
         if ($null -ne $Result.protocol) { throw "La confirmation textuelle ne doit jamais ouvrir de fiche." }
         $Body = @{kind="subject";value="other";revision=$Result.revision} | ConvertTo-Json
         $Result = Invoke-RestMethod "$Base/sessions/$($Session.session_id)/messages" -Headers $Headers -Method Post -ContentType "application/json" -Body $Body
-        foreach ($value in @("C est un adulte","Il me repond","Il respire normalement")) {
+        foreach ($value in @("Il respire normalement","Il me repond","C est un adulte")) {
             $Body = @{kind="text";value=$value;revision=$Result.revision} | ConvertTo-Json
             $Result = Invoke-RestMethod "$Base/sessions/$($Session.session_id)/messages" -Headers $Headers -Method Post -ContentType "application/json" -Body $Body
             if ($null -ne $Result.protocol) { throw "Le texte ne doit jamais ouvrir de fiche." }

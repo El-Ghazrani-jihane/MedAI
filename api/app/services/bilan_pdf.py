@@ -199,6 +199,9 @@ def render_bilan(report, language):
     fmt=lambda value: OBS_LABELS[language].get(value,l["unknown"]) if value not in (None,"inconnu") else l["unknown"]
     pair((l["victim"],fmt(report.get("victim"))),(l["breathing"],fmt(report.get("breathing_normal_reported"))))
     field(l["conscious"],fmt(report.get("consciousness_reported")) if subject=="other" else l["not_assessed"])
+    for item in report.get("case_observations", []):
+        # The label is supplied by the deterministic scenario catalog.
+        paragraph(str(item.get("question", "")) + " " + fmt(item.get("answer")), 10)
     heading(l["circumstances"])
     paragraph(report.get("circumstances_reported") or l["unknown"],10)
     heading(l["location"])

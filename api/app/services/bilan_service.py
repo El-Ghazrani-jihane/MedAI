@@ -1,5 +1,6 @@
 """Bilan factuel : données déclarées uniquement, aucun diagnostic inféré."""
 from datetime import datetime, timezone
+from app.services.scenario_dialogue import case_details
 def bilan(state):
     return {
         "session_id": state.id, "started_at": state.created_at,
@@ -10,6 +11,7 @@ def bilan(state):
         "victim": state.victim, "consciousness_reported": state.consciousness if state.subject == "other" else "inconnu",
         "breathing_normal_reported": state.breathing_normal,
         "circumstances_reported": state.circumstances,
+        "case_observations": case_details(state) if state.scenario_confirmed else [],
         "location_reported": state.location,
         "call_confirmed": state.call_confirmed, "called_at": state.called_at,
         "confirmed_steps": state.confirmed_steps,

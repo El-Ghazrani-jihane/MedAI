@@ -2,11 +2,12 @@
 from __future__ import annotations
 from datetime import datetime, timezone
 from typing import TypedDict
-from langgraph.graph import StateGraph, START, END
 from app.schemas.agent import SessionState, Turn
 from app.guardrails.protocols import Protocol, digest
-from app.services.classifier import SCENARIOS, normalized, redact
+from app.services.classifier import SCENARIOS, normalized, redact, local_classification
 import re
+from app.services.orientation import request_kind, orientation_text, MEDICATION_NOTICE
+from app.services.scenario_dialogue import CASE_FIELDS, CASE_LIMIT, ORDERS, answer as case_answer, question as case_question, case_advice, case_details, case_reference
 from app.services.triage_nlp import urgent_intent, explicit_observation, wants_guidance, detect_subject, subject_answer, self_observation, mixed_subjects
 from app.templates.messages import SUBJECT_LABELS, SUBJECT_QUESTION, SELF_QUESTIONS, NEUTRAL_QUESTIONS, SELF_SUGGESTED, SELF_CRITICAL, SELF_BLOCKED, ROLE_CHANGED
 from app.templates.messages import MESSAGES, EMERGENCY, LABELS, QUESTIONS, OBS_LABELS, SUGGESTED, OBS_NOTICE, REPORT_PREFIX, CONFIRMATION, OBSERVATION_ALIASES, CHAT_INTRO, UNCLEAR_ANSWER, CLASSIFICATION_FALLBACK, VOICE_CONFIRM, VOICE_RETRY, URGENT_ACK, UNKNOWN_ACK, TRIAGE_RETRY, TRIAGE_SKIP, TRIAGE_DONE, CRITICAL_REPORT, GUIDANCE_OFFER, GUIDANCE_START, GUIDANCE_CHOICE
@@ -21,6 +22,7 @@ class GraphState(TypedDict, total=False):
     response: dict
     route: str
     response_prefix: str
+    orientation_kind: str
 
 def reset_guidance(s):
     s.protocol_id = s.protocol_version = s.protocol_digest = s.step_id = None
@@ -33,26 +35,45 @@ def subject_question(s: SessionState):
 
 
 def question_text(s: SessionState, field):
+    if field in CASE_FIELDS:
+        return case_question(field, s.language, s.subject)
     questions = SELF_QUESTIONS if s.subject == "self" else NEUTRAL_QUESTIONS if s.subject == "unknown" else QUESTIONS
     return questions[s.language][field]
+
+
+def observation_value(s, field):
+    return s.case_observations.get(field, "inconnu") if field in CASE_FIELDS else getattr(s, field)
+
+
+def relevant_fields(s):
+    # Existing generic observations endpoint and signed registry keep their
+    # original fields. Specific observations are stored in a separate mapping.
+    return ("victim", "breathing_normal") if s.subject != "other" else ("victim", "consciousness", "breathing_normal")
+
+
+def question_order(s):
+    if s.scenario_confirmed and s.scenario in ORDERS and not s.triage:
+        order = ORDERS[s.scenario]
+        return tuple(field for field in order if field != "consciousness" or s.subject == "other")
+    if s.subject == "self":
+        return ("breathing_normal", "victim") if s.triage else ("victim", "breathing_normal")
+    if s.subject == "unknown":
+        return ("victim", "breathing_normal")
+    return ("consciousness", "breathing_normal", "victim") if s.triage else ("victim", "consciousness", "breathing_normal")
 
 
 def observation_question(s: SessionState):
     if s.mode != "blocked" or not (s.scenario_confirmed or s.triage) or subject_question(s) or s.pending_subject:
         return None
-    if s.subject == "self":
-        order = ("breathing_normal", "victim") if s.triage else ("victim", "breathing_normal")
-    elif s.subject == "unknown":
-        # Après « je ne sais pas », recueillir uniquement des faits neutres.
-        order = ("victim", "breathing_normal")
-    else:
-        order = ("consciousness", "breathing_normal", "victim") if s.triage else ("victim", "consciousness", "breathing_normal")
-    return next((key for key in order
-                 if key not in s.reported_fields and key not in s.unanswered_fields and getattr(s, key) == "inconnu"), None)
+    return next((field for field in question_order(s)
+                 if field not in s.reported_fields and field not in s.case_observations
+                 and field not in s.unanswered_fields and observation_value(s, field) == "inconnu"), None)
 
 
-def relevant_fields(s):
-    return ("victim", "breathing_normal") if s.subject != "other" else ("victim", "consciousness", "breathing_normal")
+def scoped_advice(s, kind="advice"):
+    message = orientation_text(s.language, kind)
+    advice = case_advice(s.scenario, s.language)
+    return (MESSAGES[s.language]["welcome"] + "\n\n" + advice + "\n" + CASE_LIMIT[s.language] + ("\n\n" + MEDICATION_NOTICE[s.language] if kind == "medication" else "")) if advice else message
 
 
 def observation_choices(s: SessionState, key: str):
@@ -74,6 +95,8 @@ def observation_answer(s: SessionState, key: str, text: str):
             accepted.update(OBSERVATION_ALIASES.get(key, {}).get(value, ()))
         if n in {" ".join(normalized(a).split()) for a in accepted}:
             return value
+    if key in CASE_FIELDS:
+        return case_answer(key, text)
     # Entités déclarées explicitement. N'infère jamais un âge, une respiration
     # normale ou une conscience à partir d'un symptôme implicite.
     if key == "victim":
@@ -135,7 +158,7 @@ def public_view(s: SessionState, protocol: Protocol | None = None):
             message = question_text(s, question)
             if s.triage and not s.reported_fields and not s.unanswered_fields:
                 message = (URGENT_ACK if s.classification == "distress" else UNKNOWN_ACK)[s.language] + message
-            elif s.triage and (s.consciousness == "non" or s.breathing_normal == "non"):
+            elif s.consciousness == "non" or s.breathing_normal == "non":
                 message = (SELF_CRITICAL if s.subject == "self" else CRITICAL_REPORT)[s.language] + message
     elif available:
         message = GUIDANCE_OFFER[s.language]
@@ -144,9 +167,14 @@ def public_view(s: SessionState, protocol: Protocol | None = None):
         lines = [REPORT_PREFIX[s.language]]
         for key in relevant_fields(s):
             lines.append(question_text(s,key) + " " + OBS_LABELS[s.language][getattr(s, key)])
-        message = "\n".join(lines + ["", SELF_BLOCKED[s.language] if s.subject == "self" else TRIAGE_DONE[s.language] if s.triage else MESSAGES[s.language]["blocked"]])
+        for detail in case_details(s):
+            lines.append(detail["question"] + " " + OBS_LABELS[s.language][detail["answer"]])
+        message = scoped_advice(s) + "\n\n" + "\n".join(lines)
+        if s.consciousness == "non" or s.breathing_normal == "non":
+            message = (SELF_CRITICAL if s.subject == "self" else CRITICAL_REPORT)[s.language] + message
     elif s.mode == "clarify" and s.scenario and not s.scenario_confirmed:
         message = (SELF_SUGGESTED if s.subject == "self" else SUGGESTED)[s.language].format(scenario=LABELS[s.language][SCENARIOS.index(s.scenario)])
+        message = MESSAGES[s.language]["welcome"] + "\n\n" + case_advice(s.scenario, s.language) + "\n\n" + message
     elif s.mode == "clarify" and s.classification in ("timeout", "busy", "unavailable"):
         message = CLASSIFICATION_FALLBACK[s.language]
     if s.mode in ("clarify", "welcome") and s.reported_fields:
@@ -167,17 +195,21 @@ def public_view(s: SessionState, protocol: Protocol | None = None):
             "observation_options": ([{"id": v, "label": OBS_LABELS[s.language][v]} for v in ("oui","non")] if s.pending_observation else observation_choices(s, question) if question else []),
             "observations": {"victim": s.victim, "consciousness": s.consciousness, "breathing_normal": s.breathing_normal, "circumstances": s.circumstances},
             "scenario": s.scenario, "scenario_confirmed": s.scenario_confirmed,
+            "case_observations": case_details(s),
+            "case_reference": case_reference(s.scenario) if not ref else None,
             "classification": s.classification, "scenario_options": options,
             "emergency": [{"number": item["number"], "label": item["labels"][s.language]} for item in EMERGENCY],
             "call_confirmed": s.call_confirmed, "victim": s.victim,
             "location": s.location, "notice": "prototype_non_clinique" if not ref else "approved_protocol"}
 
-def build_graph(classifier, registry):
+def build_nodes(classifier, registry):
     def begin_triage(s, text, method):
         reset_guidance(s)
         s.mode = "blocked"
         s.triage = True
         s.scenario = None
+        s.case_observations = {}
+        s.unanswered_fields = [f for f in s.unanswered_fields if f not in CASE_FIELDS]
         s.scenario_confirmed = False
         s.classification = method
         s.triage_retries = 0
@@ -198,9 +230,12 @@ def build_graph(classifier, registry):
         return "resolve" if s.scenario_confirmed else "report"
 
     def record_observation(s, key, answer):
-        setattr(s, key, answer)
-        if key not in s.reported_fields:
-            s.reported_fields.append(key)
+        if key in CASE_FIELDS:
+            s.case_observations[key] = answer
+        else:
+            setattr(s, key, answer)
+            if key not in s.reported_fields:
+                s.reported_fields.append(key)
         if key in s.unanswered_fields:
             s.unanswered_fields.remove(key)
 
@@ -214,6 +249,7 @@ def build_graph(classifier, registry):
             reset_guidance(s)
             s.victim = s.consciousness = s.breathing_normal = "inconnu"
             s.reported_fields = []
+            s.case_observations = {}
             s.unanswered_fields = []
             s.confirmed_steps = []
             s.triage_retries = 0
@@ -227,6 +263,24 @@ def build_graph(classifier, registry):
         s.subject_answered = True
         return changed and previous_known
 
+    def collect_declared(s, text, overwrite=False):
+        if s.subject == "unknown":
+            return
+        # Do not extract from hypothetical/quoted questions. A question at the
+        # end of a separate sentence does not erase a preceding declaration.
+        segments = [part for part in re.split(r"(?<=[.!?])\s+", text) if "?" not in part]
+        fields = list(dict.fromkeys((*ORDERS.get(s.scenario, ()), "consciousness", "breathing_normal")))
+        for field in fields:
+            if field == "victim" or (field == "consciousness" and s.subject != "other"):
+                continue
+            if not overwrite and (field in s.reported_fields or field in s.case_observations):
+                continue
+            extractor = case_answer if field in CASE_FIELDS else self_observation if s.subject == "self" else explicit_observation
+            values = {extractor(field, part) for part in segments}
+            values.discard(None)
+            if len(values) == 1:
+                record_observation(s, field, values.pop())
+
     def route(state):
         s = state["session"].model_copy(deep=True)
         t = state["turn"]
@@ -239,6 +293,11 @@ def build_graph(classifier, registry):
             return {"session":s, "route":"resolve" if s.scenario_confirmed else "report",
                     "response_prefix":ROLE_CHANGED[s.language] if changed else ""}
         if t.kind == "text":
+            request = request_kind(t.value)
+            if request and s.mode != "guidance" and not (s.pending_subject or s.pending_observation or s.pending_guidance):
+                # Answer the question without interpreting it as an observation
+                # or advancing any clinical step. Re-check the signed registry.
+                return {"session": s, "route": "resolve", "orientation_kind": request}
             if s.pending_subject is not None:
                 confirmation = explicit_confirmation(t.value)
                 if confirmation == "oui":
@@ -313,6 +372,17 @@ def build_graph(classifier, registry):
                     return {"session": s, "route": "report"}
                 record_observation(s, question, answer)
                 return {"session": s, "route": after_observation(s)}
+            if s.scenario_confirmed and s.subject != "unknown" and t.input_source == "text":
+                # A new explicit respiratory/consciousness report is relevant
+                # even if another question was asked. Preserve the scenario.
+                core = ("breathing_normal",) if s.subject == "self" else ("consciousness", "breathing_normal")
+                extractor = self_observation if s.subject == "self" else explicit_observation
+                updates = [(field, extractor(field, t.value)) for field in core]
+                updates = [(field, value) for field, value in updates if value is not None and observation_value(s, field) != value]
+                if updates:
+                    for field, value in updates:
+                        record_observation(s, field, value)
+                    return {"session": s, "route": after_observation(s)}
             if question and s.triage and s.subject == "other" and t.input_source == "text":
                 # Une autre observation explicitement formulée reste utile, sans
                 # transformer la réponse à la mauvaise question en oui/non.
@@ -325,7 +395,6 @@ def build_graph(classifier, registry):
             if urgent_intent(t.value) and not question:
                 # Ne pas attendre Qwen pour une détresse non spécifiée. Si une
                 # intention précise existe, le classifieur local reste prioritaire.
-                from app.services.classifier import local_classification
                 if local_classification(t.value) is None:
                     if not (s.triage and not observation_question(s)):
                         begin_triage(s, t.value, "distress")
@@ -338,15 +407,30 @@ def build_graph(classifier, registry):
                 if not s.scenario_confirmed and not s.triage and not question and (s.mode != "welcome" or text_key(t.value) in {"que dois je faire","que faire","que puis je faire","aide","ساعدني","شنو ندير"}):
                     begin_triage(s, t.value, "unknown")
                 return {"session": s, "route": "report"}
-            if question and urgent_intent(t.value):
-                # Répétition paniquée : une relance concrète ; pas de boucle LLM.
+            if question and urgent_intent(t.value) and local_classification(t.value) is None:
                 return retry_triage(s, question)
+            # A confirmed case does not go back to Ollama on an arbitrary
+            # answer. A clear new symptom / category may trigger reconfirmation.
+            local = local_classification(t.value)
+            if s.scenario and (s.scenario_confirmed or s.mode == "clarify") and (local is None or local[0] is None or local[0] == s.scenario):
+                if t.input_source == "text" and s.scenario_confirmed:
+                    before = (dict(s.case_observations), list(s.reported_fields), s.consciousness, s.breathing_normal)
+                    collect_declared(s, t.value, overwrite=True)
+                    if before != (s.case_observations, s.reported_fields, s.consciousness, s.breathing_normal):
+                        return {"session": s, "route": after_observation(s)}
+                return retry_triage(s, question) if question else {"session":s,"route":"resolve" if s.scenario_confirmed else "report"}
             if not question and not s.triage:
                 reset_guidance(s)
-                s.scenario_confirmed = False
             return {"session": s, "route": "classify"}
         if t.kind == "scenario":
             reset_guidance(s)
+            if s.scenario and s.scenario != t.value:
+                s.case_observations = {}
+                s.reported_fields = []
+                s.unanswered_fields = []
+                s.victim = s.consciousness = s.breathing_normal = "inconnu"
+                s.confirmed_steps = []
+                s.circumstances = ""
             s.scenario = t.value if t.value in SCENARIOS else None
             s.scenario_confirmed = s.scenario is not None
             s.triage = False
@@ -365,21 +449,38 @@ def build_graph(classifier, registry):
 
     def classify(state):
         s = state["session"]
-        understand = getattr(classifier, "classify_interactive", classifier.classify)
-        scenario, method = understand(state["turn"].value)
+        turn = state["turn"]
         question = observation_question(s)
+        local = local_classification(turn.value)
+        if local is not None:
+            scenario, method = local
+        elif s.scenario_confirmed or question:
+            # Never let an ungrounded model label move an existing questionnaire.
+            return {**(retry_triage(s, question) if question else {"session":s}), "protocol": None}
+        else:
+            understand = getattr(classifier, "classify_interactive", classifier.classify)
+            scenario, method = understand(turn.value)
         if question and (scenario not in SCENARIOS or scenario == s.scenario):
             return {**retry_triage(s, question), "protocol": None}
         if scenario not in SCENARIOS:
             if not s.triage:
                 begin_triage(s, state["turn"].value, method)
             return {"session": s, "protocol": None}
+        previous = s.scenario
         reset_guidance(s)
         s.triage = False
         s.scenario_confirmed = False
+        if previous and previous != scenario:
+            s.case_observations = {}
+            s.unanswered_fields = []
+            s.reported_fields = []
+            s.victim = s.consciousness = s.breathing_normal = "inconnu"
+            s.confirmed_steps = []
         s.scenario = scenario
-        if not s.circumstances:
-            s.circumstances = redact(state["turn"].value)[:250]
+        if not s.circumstances or (previous and previous != scenario):
+            s.circumstances = redact(turn.value)[:250]
+        if turn.input_source == "text":
+            collect_declared(s, turn.value)
         s.classification = method
         s.mode = "clarify"
         return {"session": s, "protocol": None}
@@ -474,15 +575,36 @@ def build_graph(classifier, registry):
         s = state["session"]
         s.revision += 1
         view = public_view(s, state.get("protocol"))
+        if state.get("orientation_kind") and not view.get("protocol"):
+            advice = scoped_advice(s, state["orientation_kind"])
+            if view.get("observation_question") or view.get("subject_question") or view.get("guidance_available") or (s.scenario and not s.scenario_confirmed):
+                view["message"] = advice + "\n\n" + view["message"]
+            elif s.mode == "blocked" and (s.scenario_confirmed or s.triage):
+                # Preserve the declared observations; avoid repeating orientation.
+                if state["orientation_kind"] == "medication":
+                    view["message"] = MEDICATION_NOTICE[s.language] + "\n\n" + view["message"]
+            else:
+                view["message"] = advice
+        t = state["turn"]
+        if t.kind == "text" and not view.get("protocol") and not state.get("orientation_kind"):
+            last = re.split(r"(?<=[.!?])\s+", t.value.strip())[-1]
+            if request_kind(last) == "medication":
+                view["message"] += "\n\n" + MEDICATION_NOTICE[s.language]
         if state.get("response_prefix"):
             view["message"] = state["response_prefix"] + view["message"]
         return {"session": s, "response": view}
 
+    return {"route": route, "classify": classify, "resolve": resolve, "render": render}
+
+
+def build_graph(classifier, registry):
+    from langgraph.graph import StateGraph, START, END
+    nodes = build_nodes(classifier, registry)
     graph = StateGraph(GraphState)
-    graph.add_node("route", route)
-    graph.add_node("classify", classify)
-    graph.add_node("resolve", resolve)
-    graph.add_node("render", render)
+    graph.add_node("route", nodes["route"])
+    graph.add_node("classify", nodes["classify"])
+    graph.add_node("resolve", nodes["resolve"])
+    graph.add_node("render", nodes["render"])
     graph.add_edge(START, "route")
     graph.add_conditional_edges("route", lambda state: state["route"], {"classify": "classify", "resolve": "resolve", "report": "render"})
     graph.add_edge("classify", "render")

@@ -59,8 +59,7 @@ docker compose up -d --build frontend
 ```
 
 Sur l'accueil http://127.0.0.1:5173/ (Ctrl+F5), saisir par exemple
-`Je veux apprendre le massage cardiaque` ou cliquer sur **Apprendre
-les gestes avec MedAI — simulation**. Les commandes `suivant` et
+`Je veux apprendre le massage cardiaque` ou cliquer sur **Information santé, médicaments et premiers secours (FR)**. Les commandes `suivant` et
 `répéter` avancent ou répètent le parcours fictif. Les six exercices
 restent également accessibles via http://127.0.0.1:5173/formation.
 
@@ -74,3 +73,5 @@ Lors de la soutenance, présenter ce mode comme une démonstration du
 non comme un RAG clinique actif. L'approbation du projet académique ne
 constitue pas une certification médicale ; la collection
 `medai_protocols_v1` n'est pas modifiée.
+
+Voir [SCENARIOS_MEDAI.md](SCENARIOS_MEDAI.md) pour les nouvelles fiches d’information santé (sans diagnostic ni prescription) et les parcours de secours différenciés.

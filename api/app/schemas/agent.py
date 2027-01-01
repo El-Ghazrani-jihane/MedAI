@@ -7,6 +7,11 @@ Scenario = Literal["arret_cardiaque", "etouffement", "hemorragie", "brulure", "i
 Victim = Literal["adulte", "enfant", "nourrisson", "inconnu"]
 Answer = Literal["oui", "non", "inconnu"]
 Subject = Literal["self", "other", "unknown"]
+CaseField = Literal["can_speak", "can_cough", "bleeding_continues", "burn_chemical_electric",
+                    "burn_blisters", "head_injury", "speech_difficulty", "face_asymmetry", "arm_weakness", "visible_wound"]
+ObservationField = Literal["victim", "consciousness", "breathing_normal", "can_speak", "can_cough",
+                           "bleeding_continues", "burn_chemical_electric", "burn_blisters", "head_injury",
+                           "speech_difficulty", "face_asymmetry", "arm_weakness", "visible_wound"]
 
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -65,7 +70,8 @@ class SessionState(StrictModel):
     triage: bool = False
     triage_seen: bool = False
     triage_retries: int = Field(default=0, ge=0, le=2)
-    unanswered_fields: list[Literal["victim", "consciousness", "breathing_normal"]] = Field(default_factory=list, max_length=3)
+    unanswered_fields: list[ObservationField] = Field(default_factory=list, max_length=13)
+    case_observations: dict[CaseField, Answer] = Field(default_factory=dict, max_length=10)
     pending_guidance: dict | None = None
     pending_observation: dict | None = None
     scenario: Scenario | None = None

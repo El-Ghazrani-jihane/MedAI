@@ -13,11 +13,11 @@ from app.schemas.agent import Scenario
 # Plusieurs familles => ambiguïté. L'utilisateur doit toujours confirmer.
 PATTERNS = {
     "arret_cardiaque": [r"\b(arret cardiaque|ne respire (?:plus|pas)|respire pas|respire plus$|absence de respiration)\b", r"لا يتنفس|ما كيتنفسش|القلب وقف|توقف القلب", r"\bma kaytnf[e]?s?ch\b"],
-    "etouffement": [r"\b(etouff\w*|suffoqu\w*|choking)\b", r"اختناق|اختنق|كيشرق|كنشرق|شرق|kanchre[q9]"],
-    "hemorragie": [r"\b(hemorragie|saign\w*|bleeding|perds? (?:beaucoup |bcp )?(?:de |du )sang|perte de sang|sang (?:qui )?coule)\b", r"نزيف|ينزف|انزف|ينزف دما|الدم بزاف|كيخرج الدم|كيخرج ليه الدم|كيخرج ليا الدم|كننزف|kanzef|kanzaf"],
+    "etouffement": [r"\b(etouff\w*|suffoqu\w*|choking)\b", r"\b(?:aliment|morceau|nourriture|bouchee|objet) (?:est )?(?:coince|bloque) (?:dans la gorge|dans le gosier)\b", r"اختناق|اختنق|كيشرق|كنشرق|شرق|kanchre[q9]"],
+    "hemorragie": [r"\b(hemorragie|saign(?:e|es|ent|ons|ez|ait|aient|ement|ements|er|era|erait)|bleeding|perds? (?:beaucoup |bcp )?(?:de |du )sang|perte de sang|sang (?:qui )?coule)\b", r"نزيف|ينزف|انزف|ينزف دما|الدم بزاف|كيخرج الدم|كيخرج ليه الدم|كيخرج ليا الدم|كننزف|kanzef|kanzaf"],
     "brulure": [r"\b(brul\w*|burns?)\b", r"حروق|تحرق|احترقت|حرق في|محروق|t7re9t|t7r9t"],
     "inconscience": [r"\b(inconscient\w*|ne repond (?:pas|plus)|sans connaissance|perdu connaissance|evanoui\w*|evanouissement)\b", r"فاقد الوعي|فقد الوعي|لا يستجيب|ما واعيش|ما كيجاوبش"],
-    "avc": [r"\b(avc|stroke|accident vasculaire cerebral|visage (?:est )?affaisse)\b", r"سكتة دماغية|جلطة"],
+    "avc": [r"\b(avc|stroke|accident vasculaire cerebral|visage (?:est )?(?:affaisse|asymetrique)|bouche (?:est )?de travers)\b", r"سكتة دماغية|جلطة"],
 }
 SCENARIOS = tuple(PATTERNS)
 
@@ -31,9 +31,26 @@ def normalized(text):
 COMPILED = {k: tuple(re.compile(strip_marks(pattern)) for pattern in patterns)
             for k, patterns in PATTERNS.items()}
 
+# A denial of bleeding is not an observation of haemorrhage, and a
+# "steak saignant" is not a wound. Explicit negative mentions are removed
+# only within the concerned category (not general negation of respiration).
+NEGATED = {
+    "hemorragie": (r"\b(?:ne saign\w* (?:pas|plus)|saign\w* pas|pas de (?:saignement|hemorragie)|sans (?:saignement|hemorragie))\b",),
+    "etouffement": (r"\b(?:ne s etouff\w* (?:pas|plus)|pas d etouffement|sans etouffement)\b",),
+    "inconscience": (r"\b(?:n est pas inconscient\w*|pas de perte de connaissance)\b",),
+    "brulure": (r"\b(?:pas de brulure|sans brulure)\b",),
+}
+
 def rule_labels(text):
     n = " ".join(normalized(text).split())
-    return [k for k, patterns in COMPILED.items() if any(pattern.search(n) for pattern in patterns)]
+    labels = []
+    for scenario, patterns in COMPILED.items():
+        candidate = n
+        for negated in NEGATED.get(scenario, ()):
+            candidate = re.sub(negated, " ", candidate)
+        if any(pattern.search(candidate) for pattern in patterns):
+            labels.append(scenario)
+    return labels
 
 from app.guardrails.privacy import redact
 

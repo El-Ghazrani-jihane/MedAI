@@ -138,3 +138,5 @@ footer{text-align:center;color:#819397;font-size:11px;padding:16px 20px 20px;let
 .pdf-preview-heading>div{display:flex;gap:6px;flex-wrap:wrap}
 .saved-pdf-frame{display:block;width:100%;height:clamp(420px,70vh,850px);border:0;border-top:1px solid var(--line);background:#f3f6f6}
 @media(max-width:740px){.reports-table th:last-child{width:41px}.reports-row-actions{flex-direction:column;align-items:center;gap:6px}.report-file-link{font-size:11px}.saved-pdf-frame{height:60vh;min-height:320px}}
+
+.case-reference{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap;padding:8px 11px;border:1px solid #dce8e3;border-radius:9px;background:#f5faf7;font-size:12px;color:#4f6b62}.case-reference a{font-weight:650;color:#185e4c;overflow-wrap:anywhere}.scenario-confirmation{margin-top:5px}

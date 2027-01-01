@@ -200,3 +200,5 @@ demande explicite comme « Je veux apprendre le massage cardiaque »
 ouvre ce mode. Il est distinct du chat d’urgence : sans LLM, sans
 données de patients, sans publication de protocole ni activation d’un
 RAG clinique. Voir [FORMATION_MEDAI.md](FORMATION_MEDAI.md).
+
+Parcours différenciés, tests de dialogue et information santé : voir [SCENARIOS_MEDAI.md](SCENARIOS_MEDAI.md).
