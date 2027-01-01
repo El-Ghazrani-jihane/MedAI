@@ -75,6 +75,11 @@ def run() -> None:
     pack = sub.add_parser("review-pack", help="Prépare les dossiers et gabarits non exécutables pour le validateur")
     pack.add_argument("--scenario", choices=SCENARIOS)
     pack.add_argument("--drafts", type=Path, default=Path("/data/fiches/brouillons"))
+    workspace = sub.add_parser("review-workspace", help="Atelier HTML local de rédaction des brouillons")
+    workspace.add_argument("--scenario", choices=SCENARIOS)
+    workspace.add_argument("--drafts", type=Path, default=Path("/data/fiches/brouillons"))
+    draft_check = sub.add_parser("check-draft", help="Contrôle technique d'un brouillon, sans approbation")
+    draft_check.add_argument("file", type=Path)
     for name, help_text in (
         ("protocol-readiness", "Vérifie la couverture des fiches signées sans publication"),
         ("preflight-protocol", "Contrôle une fiche signée avant publication, en lecture seule"),
@@ -122,6 +127,13 @@ def run() -> None:
             from app.knowledge.approval_workflow import export_approval_pack
             print(json.dumps(export_approval_pack(db, args.drafts, args.output / "approval-review",
                                                   args.scenario), ensure_ascii=False, indent=2))
+        elif args.command == "review-workspace":
+            from app.knowledge.review_workspace import export_workspace
+            print(json.dumps(export_workspace(db, args.drafts, args.output / "review-workspace",
+                                              args.scenario), ensure_ascii=False, indent=2))
+        elif args.command == "check-draft":
+            from app.knowledge.review_workspace import check_draft
+            print(json.dumps(check_draft(db, args.file), ensure_ascii=False, indent=2))
         elif args.command == "protocol-readiness":
             from app.knowledge.approval_workflow import readiness
             print(json.dumps(readiness(db, args.directory, args.trusted_keys), ensure_ascii=False, indent=2))

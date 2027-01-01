@@ -69,6 +69,31 @@ class ReviewCatalogTests(unittest.TestCase):
     def test_unknown_fingerprint_no_tag(self):
         self.assertEqual(catalog_fields(row(23, digest="different")["payload"])["review_keys"], [])
 
+    def test_review_workspace_exports_only_matching_documentary_text(self):
+        from app.knowledge.review_workspace import export_workspace
+        selected = row(23)
+        selected["payload"]["text"] = "EXTRAIT SYNTHÉTIQUE DE TEST"
+        rejected = row(45)
+        rejected["payload"]["text"] = "HORS DU SCÉNARIO"
+        q.upsert_documents(self.db, [selected, rejected], [VECTOR, VECTOR])
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            drafts = root / "drafts"
+            drafts.mkdir()
+            (drafts / "arret_cardiaque.json").write_text(json.dumps({
+                "scenario": "arret_cardiaque", "status": "draft", "clinical_use": False,
+                "steps": [], "approval": None}), encoding="utf-8")
+            response = export_workspace(self.db, drafts, root / "workspace", "arret_cardiaque")
+            html = Path(response["output"]).read_text(encoding="utf-8")
+            payload = json.loads(html.split('<script id="data" type="application/json">', 1)[1].split("</script>", 1)[0])
+            self.assertFalse(response["clinical_use"])
+            self.assertEqual(response["references"], 1)
+            self.assertEqual(payload[0]["evidence"][0]["excerpt"], selected["payload"]["text"])
+            self.assertEqual(payload[0]["evidence"][0]["chunk_id"], selected["id"])
+            self.assertNotIn(rejected["payload"]["text"], html)
+            self.assertEqual(self.db.count(q.KNOWLEDGE, exact=True).count, 2)
+            self.assertEqual(self.db.count(q.PROTOCOLS, exact=True).count, 0)
+
     def test_review_is_not_protocol(self):
         q.upsert_documents(self.db, [row(23), row(215, "CICR", CICR_SHA)], [VECTOR, VECTOR])
         with tempfile.TemporaryDirectory() as folder:

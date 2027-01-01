@@ -62,14 +62,12 @@ class Step(StrictModel):
             raise ValueError("Les choix doivent être traduits dans les langues de l'étape")
         return self
 
-class Protocol(StrictModel):
+class ProtocolContent(StrictModel):
     fiche_id: str = Field(pattern=ID)
     version: str = Field(pattern=ID)
     scenario: Scenario
     audience: Literal["grand_public", "grand_public_auto_secours"]
     victim_group: Literal["adulte", "enfant", "nourrisson"]
-    status: Literal["validated"]
-    clinical_use: Literal[True]
     reviewer: str = Field(min_length=3, max_length=120)
     reviewed_on: date
     valid_until: date
@@ -97,6 +95,15 @@ class Protocol(StrictModel):
         if reached != set(lookup):
             raise ValueError("Étapes inaccessibles")
         return self
+
+class DraftProtocol(ProtocolContent):
+    """Contrôle de forme d'une fiche non approuvée, incompatible avec le registre."""
+    status: Literal["draft"]
+    clinical_use: Literal[False]
+
+class Protocol(ProtocolContent):
+    status: Literal["validated"]
+    clinical_use: Literal[True]
 
     def applicable(self, state: SessionState) -> bool:
         return (state.pending_subject is None and state.subject == ("self" if self.audience == "grand_public_auto_secours" else "other")
@@ -134,7 +141,7 @@ def verify_file(path: Path, trusted_keys: Path) -> Protocol:
 def point_id(fiche_id: str, version: str) -> str:
     return str(uuid5(NAMESPACE_URL, f"medai:approved:{fiche_id}:{version}"))
 
-def verify_sources(db, protocol: Protocol) -> None:
+def verify_sources(db, protocol: ProtocolContent) -> None:
     from app.services import qdrant_service as q
     refs = {str(r.chunk_id): r for step in protocol.steps for r in step.sources}
     # Si une référence apparaît plusieurs fois, chaque occurrence doit correspondre.

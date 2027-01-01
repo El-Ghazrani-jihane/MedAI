@@ -127,3 +127,13 @@ docker compose --profile rag run --rm knowledge protocol-readiness
 La prévalidation est en lecture seule. Les clés et les fiches approuvées
 restent locales ; aucune signature n'est créée automatiquement. Ne jamais
 faire passer une fiche de test pour une fiche médicale.
+
+## Rédaction assistée hors ligne
+
+Le script `scripts/prepare-clinical-review.ps1` ouvre l'atelier local :
+les extraits documentaires sont exportés avec leurs références, et
+le professionnel rédige les étapes multilingues et leurs transitions.
+Les fichiers exportés sont des brouillons non exécutables ; `check-draft`
+contrôle leur structure et les références présentes dans Qdrant.
+L'atelier ne comporte aucun bouton d'approbation ou de publication.
+Voir [le guide de relecture](data/fiches/relecture/README.md).

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>MedAI | Atelier de revue</title>
+<style>
+:root{color-scheme:light;--ink:#143535;--muted:#597271;--line:#d6e1df;--bg:#f0f5f3;--accent:#116b60;--warn:#7b510d;--paper:#fff}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--bg)}header{padding:18px 28px;border-bottom:1px solid var(--line);background:white;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.brand{font-size:22px;font-weight:750;letter-spacing:-.6px}.brand span{font-weight:400;color:var(--muted);font-size:14px;margin-left:12px}button,input,textarea,select{font:inherit;color:inherit}button{border:1px solid var(--line);background:white;border-radius:8px;padding:9px 13px;cursor:pointer;font-weight:600}button:hover{border-color:var(--accent);background:#e9f4f0}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #80cbb8;outline-offset:2px}.primary{background:var(--accent);color:white;border-color:var(--accent)}.primary:hover{background:#0e574f;color:white}.toolbar{display:flex;gap:8px;flex-wrap:wrap}.notice{background:#fff4df;color:var(--warn);padding:12px 28px;border-bottom:1px solid #e8d6b4;font-weight:600}.shell{max-width:1500px;margin:auto;padding:22px 28px;display:grid;grid-template-columns:220px minmax(300px,1fr) minmax(340px,1.15fr);gap:18px;align-items:start}.panel{min-width:0;background:white;border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 2px 10px #123b3210}.nav button{display:block;width:100%;text-align:left;margin-top:7px;font-weight:500;border-color:transparent}.nav button[aria-pressed=true]{background:#dcefe9;border-color:#9ecbbf;color:#125b4f;font-weight:650}h1,h2,h3,h4{line-height:1.25;margin:0 0 12px}h1{font-size:21px}h2{font-size:18px}h3{font-size:16px}p{margin:0 0 10px}.muted,small{color:var(--muted)}small{display:block}.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.full{grid-column:1/-1}label.field{display:block;font-weight:600;font-size:13px}label.field input,label.field select,label.field textarea{display:block;width:100%;margin-top:5px}input:not([type=checkbox]),textarea,select{width:100%;border:1px solid #b8cbc7;border-radius:8px;background:white;padding:8px;min-width:0}textarea{resize:vertical;min-height:75px}fieldset{border:1px solid var(--line);border-radius:9px;margin:12px 0;padding:10px;min-width:0}legend{font-weight:650;font-size:13px}.checks{display:flex;gap:12px;flex-wrap:wrap}.checks label{font-size:14px}.card{background:#f8faf9;border:1px solid var(--line);padding:13px;border-radius:10px;margin-top:12px;overflow-wrap:anywhere}.card.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.tag{display:inline-block;background:#e2efea;padding:3px 7px;font-size:11px;font-weight:700;border-radius:5px;margin-bottom:6px}.tag.warn{background:#fff0d7;color:#7b510d}.excerpt{white-space:pre-wrap;font:14px/1.5 system-ui,sans-serif;border-left:2px solid #97bfb3;padding-left:10px;margin:10px 0;max-height:240px;overflow:auto}.stack{display:grid;gap:8px}.divider{border-top:1px solid var(--line);margin:18px 0}.ref{font-size:12px;display:flex;align-items:start;justify-content:space-between;gap:8px;margin-top:7px;color:var(--muted)}.ref button,.mini{padding:4px 8px;font-size:12px}.step-head{margin-bottom:12px}.source-list{max-height:65vh;overflow:auto;padding-right:4px}.article{margin-top:14px}.choice{border:1px dashed #b8cbc7;border-radius:8px;padding:10px;margin-top:9px}.status{min-height:24px;font-size:13px;overflow-wrap:anywhere}.review-note{font-size:13px;background:#f4f7f6;padding:10px;border-radius:7px}.foot{font-size:13px;margin-top:14px}details{margin:10px 0}summary{cursor:pointer;font-weight:600}ul{padding-left:20px}li{margin-bottom:5px}.invisible{display:none}@media(max-width:1050px){.shell{grid-template-columns:1fr 1fr}.nav{grid-column:1/-1}.nav button{display:inline-block;width:auto;margin-right:5px}.source-list{max-height:75vh}}@media(max-width:720px){.shell{grid-template-columns:1fr;padding:12px}.nav{grid-column:auto}header{padding:14px}.notice{padding:10px 14px}.source-list{max-height:55vh}.formgrid{grid-template-columns:1fr}.full{grid-column:auto}}
+</style>
+</head>
+<body>
+<header><div class="brand">MedAI <span>Atelier de revue des protocoles</span></div><div class="toolbar"><input class="invisible" id="import-file" type="file" accept=".json,application/json"><button id="import">Importer un brouillon</button><button class="primary" id="export">Exporter le brouillon JSON</button></div></header>
+<div class="notice" role="note">Réservé à la relecture professionnelle. Aucun contenu ici ne constitue une consigne de secours validée. Aucun protocole n'est publié.</div>
+<main class="shell">
+<aside class="panel nav"><h2>Scénarios</h2><div id="scenarios"></div><div class="divider"></div><p class="muted">Les modifications restent dans cette page. Exportez chaque fiche avant de fermer.</p><p id="status" class="status" role="status" aria-live="polite"></p></aside>
+<section class="panel"><h1 id="evidence-title">Références</h1><p id="review-note" class="review-note"></p><details><summary>Points à contrôler</summary><ul id="blocks"></ul></details><div class="formgrid"><label class="field full">Filtrer les extraits<input id="search" placeholder="Source, page, terme"></label><label class="field full">Catégorie<select id="category"><option value="">Toutes les références</option><option value="grand_public">Candidats grand public</option><option value="referentiel">Référentiel à adapter</option><option value="contexte_specifique">Contexte spécifique</option></select></label></div><p class="muted foot" id="count"></p><p id="active-ref" class="review-note">Sélectionner une étape pour y associer des références.</p><div class="source-list" id="sources"></div></section>
+<section class="panel"><h1 id="draft-title">Brouillon</h1><p class="muted">Les rangées préremplies reprennent les blocs de relecture existants. Elles ne forment pas un ordre de gestes approuvé. Définir et valider les transitions.</p><div id="draft"></div><p class="foot muted">Les audios et le métronome, si nécessaires, sont ajoutés et validés séparément. Le contrôle complet se fait avec <code>knowledge check-draft</code>.</p></section>
+</main>
+<script id="data" type="application/json">__MEDAI_REVIEW_DATA__</script>
+<script>
+"use strict";
+const data=JSON.parse(document.getElementById("data").textContent);
+const byId=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x;};
+const button=(label,fn,cls)=>{const x=el("button",label,cls);x.type="button";x.addEventListener("click",fn);return x;};
+const cloned=x=>JSON.parse(JSON.stringify(x));
+const drafts=new Map(data.map(x=>[x.scenario,cloned(x.draft)]));
+const langs=[["fr","Français"],["ar","Arabe"],["darija","Darija"]];
+const categories={grand_public:"Grand public — candidat",referentiel:"Référentiel à adapter",contexte_specifique:"Contexte spécifique — ne pas transposer"};
+let scenario=data[0]?.scenario, active=-1;
+const dirty=new Set();
+const current=()=>drafts.get(scenario);
+const report=()=>data.find(x=>x.scenario===scenario);
+const note=t=>{byId("status").textContent=t;};
+const change=()=>{dirty.add(scenario);note("Modifications non exportées.");};
+function field(label,value,onchange,options={}){
+  const wrap=el("label",label,"field"+(options.full?" full":""));
+  const input=el(options.kind==="select"?"select":options.kind==="textarea"?"textarea":"input");
+  if(options.kind==="select"){for(const [v,l] of options.items){const o=el("option",l);o.value=v;input.append(o);}}
+  else if(options.kind==="date")input.type="date";
+  if(options.dir)input.dir=options.dir;
+  if(options.max)input.maxLength=options.max;
+  input.value=value??"";
+  input.addEventListener("input",()=>{onchange(input.value);change();});
+  wrap.append(input);return wrap;
+}
+function checks(label,vals,onchange){
+  const fs=el("fieldset");fs.append(el("legend",label));const row=el("div",undefined,"checks");
+  for(const v of ["oui","non","inconnu"]){const l=el("label");const c=el("input");c.type="checkbox";c.checked=vals.includes(v);c.addEventListener("change",()=>{onchange(v,c.checked);change();});l.append(c,document.createTextNode(" "+v));row.append(l);}
+  fs.append(row);return fs;
+}
+function selectDraft(key){scenario=key;active=-1;byId("search").value="";byId("category").value="";render();}
+function render(){
+  const r=report();if(!r)return;
+  byId("scenarios").replaceChildren(...data.map(x=>{const b=button(x.title,()=>selectDraft(x.scenario));b.setAttribute("aria-pressed",String(x.scenario===scenario));return b;}));
+  byId("evidence-title").textContent=r.title+" — sources";byId("draft-title").textContent=r.title+" — brouillon";
+  byId("review-note").textContent=r.notes||"Vérifier les sources originales et leur applicabilité.";
+  byId("blocks").replaceChildren(...r.blocks.map(x=>{
+    const item=el("li",(x.subject_to_review||x.id)+": "+(x.required_clinical_decision||""));
+    if(x.source_physical_pages?.length)item.append(el("small","Pages candidates : "+x.source_physical_pages.join(", ")));
+    if(x.wording_proposals_fr?.length){
+      const details=el("details");details.append(el("summary","Formulations préliminaires à relire (non approuvées)"));
+      const list=el("ul");for(const phrase of x.wording_proposals_fr)list.append(el("li",phrase));
+      details.append(list);item.append(details);
+    }
+    return item;
+  }));
+  renderDraft();renderSources();
+}
+const simpleRef=r=>({chunk_id:r.chunk_id,source_sha256:r.source_sha256,page:r.page});
+const sameRef=(a,b)=>a.chunk_id===b.chunk_id&&a.source_sha256===b.source_sha256&&a.page===b.page;
+function renderSources(){
+  const r=report(),d=current();if(!r||!d)return;
+  const term=byId("search").value.trim().toLocaleLowerCase(),cat=byId("category").value;
+  const rows=r.evidence.filter(x=>(!cat||x.category===cat)&&(!term||[x.source,x.issuer,x.page,x.section,x.excerpt].join(" ").toLocaleLowerCase().includes(term)));
+  byId("count").textContent=rows.length+" / "+r.evidence.length+" références documentaires";
+  byId("active-ref").textContent=active>=0?"Associer à l'étape "+(d.steps[active]?.id||active+1):"Sélectionner une étape pour y associer des références.";
+  const rendered=rows.map(x=>{
+    const c=el("article",undefined,"card");c.append(el("span",categories[x.category], "tag"+(x.category==="grand_public"?"":" warn")));
+    c.append(el("h3",x.issuer+" · Page PDF "+x.page),el("small",x.source),el("small",x.section||""));
+    c.append(el("div",x.excerpt,"excerpt"));
+    const details=el("details");details.append(el("summary","Provenance"),el("small","ID : "+x.chunk_id),el("small","SHA-256 : "+x.source_sha256),el("small","Image de page : "+(x.page_image||"non disponible")));c.append(details);
+    const exists=active>=0&&d.steps[active]?.sources.some(y=>sameRef(x,y));
+    const add=button(exists?"Référence ajoutée":"Associer à l'étape",()=>{const s=d.steps[active];if(s&&!s.sources.some(y=>sameRef(x,y))){s.sources.push(simpleRef(x));change();renderDraft();renderSources();}},"mini");
+    add.disabled=active<0||exists;c.append(add);return c;
+  });
+  byId("sources").replaceChildren(...rendered);
+  if(!rendered.length)byId("sources").append(el("p","Aucune référence correspondante.","muted"));
+}
+function renderDraft(){
+  const d=current(),root=byId("draft");if(!d)return;
+  const g=el("div",undefined,"formgrid");
+  function bind(k,label,o){g.append(field(label,d[k],v=>d[k]=v,o));}
+  bind("fiche_id","Identifiant");bind("version","Version");
+  bind("audience","Public",{kind:"select",items:[["grand_public","Témoin"],["grand_public_auto_secours","Auto-secours"]]});
+  bind("victim_group","Groupe d'âge",{kind:"select",items:[["adulte","Adulte"],["enfant","Enfant"],["nourrisson","Nourrisson"]]});
+  bind("reviewer","Professionnel chargé de la revue",{full:true});
+  bind("reviewed_on","Date de revue effective",{kind:"date"});bind("valid_until","Échéance proposée",{kind:"date"});
+  bind("initial_step","Identifiant exact de l'étape d'entrée",{full:true});
+  const setCondition=(k,v,on)=>{const s=new Set(d.entry_conditions[k]);on?s.add(v):s.delete(v);d.entry_conditions[k]=[...s];};
+  root.replaceChildren(g,checks("Conditions d'entrée : conscience",d.entry_conditions.consciousness,(v,on)=>setCondition("consciousness",v,on)),checks("Conditions d'entrée : respiration normale",d.entry_conditions.breathing_normal,(v,on)=>setCondition("breathing_normal",v,on)),el("div",undefined,"divider"));
+  const heading=el("div",undefined,"row");heading.append(el("h2","Étapes ("+d.steps.length+")"),button("+ Étape",()=>{let n=d.steps.length+1;while(d.steps.some(s=>s.id==="etape_"+n))n++;d.steps.push({id:"etape_"+n,text:{},choices:[],sources:[],audio:{},metronome_bpm:null});active=d.steps.length-1;change();renderDraft();renderSources();},"primary"));root.append(heading);
+  if(!d.steps.length)root.append(el("p","Aucune consigne rédigée. Ajoutez les étapes à examiner avec le professionnel.","muted"));
+  d.steps.forEach((s,i)=>{
+    const card=el("article",undefined,"card"+(i===active?" active":""));
+    const top=el("div",undefined,"row step-head");top.append(el("h3","Étape "+(i+1)),button(i===active?"Sélectionnée":"Sélectionner",()=>{active=i;renderDraft();renderSources();},"mini"),button("Retirer",()=>{d.steps.splice(i,1);active=-1;change();renderDraft();renderSources();},"mini"));card.append(top);
+    const fields=el("div",undefined,"stack");fields.append(field("Identifiant de l'étape",s.id,v=>s.id=v,{max:80}));
+    for(const [lang,label] of langs)fields.append(field("Consigne · "+label,s.text[lang],v=>s.text[lang]=v,{kind:"textarea",dir:lang==="fr"?"ltr":"auto",max:240}));
+    card.append(fields,el("small","Une seule phrase courte, 15 mots maximum ; vérifier les traductions."));
+    const refs=el("div");refs.append(el("h4","Références ("+s.sources.length+")"));
+    for(const [j,r] of s.sources.entries()){const row=el("div",undefined,"ref");row.append(el("span","Page "+r.page+" · "+r.chunk_id),button("Retirer",()=>{s.sources.splice(j,1);change();renderDraft();renderSources();},"mini"));refs.append(row);}
+    card.append(refs,el("div",undefined,"divider"));
+    const title=el("div",undefined,"row");title.append(el("h4","Choix et transitions"),button("+ Choix",()=>{let n=s.choices.length+1;while(s.choices.some(c=>c.id==="choix_"+n))n++;s.choices.push({id:"choix_"+n,labels:{},next_step:null});change();renderDraft();},"mini"));card.append(title);
+    s.choices.forEach((c,j)=>{
+      const choice=el("div",undefined,"choice");choice.append(field("Identifiant du choix",c.id,v=>c.id=v),field("Étape suivante (vide = fin)",c.next_step,v=>c.next_step=v||null));
+      for(const [lang,label] of langs)choice.append(field("Libellé · "+label,c.labels[lang],v=>c.labels[lang]=v,{dir:lang==="fr"?"ltr":"auto",max:80}));
+      choice.append(button("Retirer le choix",()=>{s.choices.splice(j,1);change();renderDraft();},"mini"));card.append(choice);
+    });root.append(card);
+  });
+}
+function exportDraft(){
+  const p=cloned(current());if(!p)return;
+  p.status="draft";p.clinical_use=false;
+  const clean=o=>Object.fromEntries(Object.entries(o).filter(([,v])=>typeof v==="string"&&v.trim()).map(([k,v])=>[k,v.trim()]));
+  for(const s of p.steps){s.text=clean(s.text);for(const c of s.choices)c.labels=clean(c.labels);}
+  const blob=new Blob([JSON.stringify(p,null,2)+"\n"],{type:"application/json"});
+  const url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download=p.scenario+"-review-draft.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  // L'export du scénario courant ne garantit pas que les autres sont sauvegardés.
+  dirty.delete(p.scenario);
+  note("Export demandé pour "+p.scenario+". Vérifiez le fichier téléchargé avant de fermer.");
+}
+byId("search").addEventListener("input",renderSources);byId("category").addEventListener("change",renderSources);
+byId("export").addEventListener("click",exportDraft);
+byId("import").addEventListener("click",()=>byId("import-file").click());
+byId("import-file").addEventListener("change",async e=>{
+  try{const f=e.target.files[0];if(!f)return;if(f.size>256000)throw Error("Fichier trop volumineux");
+    const p=JSON.parse(await f.text());if(p.status!=="draft"||p.clinical_use!==false||!drafts.has(p.scenario)||!Array.isArray(p.steps)||!Array.isArray(p.entry_conditions?.consciousness)||!Array.isArray(p.entry_conditions?.breathing_normal)||p.steps.some(s=>!s.text||!Array.isArray(s.sources)||!Array.isArray(s.choices)||s.choices.some(c=>!c.labels)))throw Error("Brouillon incompatible ; aucune fiche signée n'est modifiée.");
+    if(!confirm("Remplacer le brouillon de ce scénario dans l'atelier ?"))return;
+    drafts.set(p.scenario,p);selectDraft(p.scenario);change();
+  }catch(err){note("Import refusé : "+err.message);}finally{e.target.value="";}
+});
+window.addEventListener("beforeunload",e=>{if(dirty.size){e.preventDefault();e.returnValue="";}});
+render();
+</script>
+</body></html>
