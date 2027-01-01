@@ -86,3 +86,44 @@ véritables fiches avec le professionnel habilité.
   agentAi : nouvelle sonde de détresse, sans recalcul de Qdrant ni
   téléchargement de poids. La sonde Windows reste à exécuter sur
   l'installation réelle.
+
+## Dossiers de validation et contrôle de disponibilité
+
+Les six dossiers lisibles à remettre au professionnel sont disponibles dans
+[`data/fiches/relecture/`](data/fiches/relecture/README.md). Leurs repères
+sont issus des brouillons et de l'extraction historique vérifiée de 472
+chunks ; ils ne prouvent ni la validité clinique ni l'état actuel du Qdrant
+du poste Windows.
+
+Une fois Docker démarré :
+
+```powershell
+docker compose --profile rag build knowledge
+docker compose --profile rag run --rm knowledge review-pack
+docker compose --profile rag run --rm knowledge protocol-readiness
+```
+
+`review-pack` génère les dossiers et gabarits de revue avec les références
+du Qdrant local, sans calcul d'embeddings. Les brouillons restent non
+exécutables et le programme n'écrase pas les annotations existantes.
+
+`protocol-readiness` distingue les fiches absentes, signatures/références
+non vérifiables, index ambigus et sélections techniquement vérifiées. La
+matrice couvre six scénarios, deux publics (témoin et auto-secours), trois
+groupes d'âge et trois langues (36 combinaisons, 108 avec les langues).
+Une sélection vérifiée ne signifie pas que le cas concret est applicable
+ou que le contenu est cliniquement certifié.
+
+Quand le professionnel a effectivement complété, validé puis signé une
+fiche conformément à AGENT_MEDAI.md, vérifier son fichier canonique avant
+publication (remplacer le nom par celui de la fiche) :
+
+```powershell
+docker compose --profile rag run --rm knowledge preflight-protocol /data/fiches/approuvees/fiche__v1.json
+docker compose --profile rag run --rm knowledge publish-protocol /data/fiches/approuvees/fiche__v1.json
+docker compose --profile rag run --rm knowledge protocol-readiness
+```
+
+La prévalidation est en lecture seule. Les clés et les fiches approuvées
+restent locales ; aucune signature n'est créée automatiquement. Ne jamais
+faire passer une fiche de test pour une fiche médicale.

@@ -1,0 +1,18 @@
+{
+  "fiche_id": "avc_adulte_temoin",
+  "version": "v1",
+  "scenario": "avc",
+  "audience": "grand_public",
+  "victim_group": "adulte",
+  "status": "draft",
+  "clinical_use": false,
+  "reviewer": "",
+  "reviewed_on": null,
+  "valid_until": null,
+  "entry_conditions": {
+    "consciousness": [],
+    "breathing_normal": []
+  },
+  "initial_step": "",
+  "steps": []
+}

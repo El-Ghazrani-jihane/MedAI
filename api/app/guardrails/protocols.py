@@ -186,19 +186,26 @@ class Registry:
         except Exception:
             return None
 
-def publish(db, path: Path, directory: Path, trusted_keys: Path) -> str:
-    """Publication explicite de métadonnées uniquement, jamais de texte ou vecteur simulé."""
-    from app.services import qdrant_service as q
+def check_publication(db, path: Path, directory: Path, trusted_keys: Path) -> Protocol:
+    """Contrôle en lecture seule partagé par la prévalidation et la publication."""
     protocol = verify_file(path, trusted_keys)
     expected = directory / f"{protocol.fiche_id}__{protocol.version}.json"
     if path.resolve() != expected.resolve():
         raise ValueError("Placer la fiche signée sous son nom canonique dans approuvees/")
     verify_sources(db, protocol)
-    q.ensure_collection(db, q.PROTOCOLS)
     pid = point_id(protocol.fiche_id, protocol.version)
     existing = exact_matches(db, protocol.scenario, protocol.victim_group, protocol.audience)
-    if any(str(hit.id) != pid or (hit.payload or {}).get("digest") != digest(protocol) for hit in existing):
+    if len(existing) > 1 or any(str(hit.id) != pid or (hit.payload or {}).get("digest") != digest(protocol) for hit in existing):
         raise ValueError("Une autre version active existe ; retrait supervisé nécessaire")
+    return protocol
+
+
+def publish(db, path: Path, directory: Path, trusted_keys: Path) -> str:
+    """Publication explicite de métadonnées uniquement, jamais de texte ou vecteur simulé."""
+    from app.services import qdrant_service as q
+    protocol = check_publication(db, path, directory, trusted_keys)
+    q.ensure_collection(db, q.PROTOCOLS)
+    pid = point_id(protocol.fiche_id, protocol.version)
     db.upsert(q.PROTOCOLS, [q.models.PointStruct(id=pid, vector={}, payload={
         "fiche_id": protocol.fiche_id, "version": protocol.version, "scenario": protocol.scenario,
         "audience": protocol.audience, "victim_group": protocol.victim_group,

@@ -63,3 +63,8 @@ sourcés (champ `review_candidate`), dont un premier rattachement aux chunks
 ERC vérifiables. Les étapes exécutables restent volontairement vides.
 Voir [GUIDAGE_A_VALIDER.md](../../GUIDAGE_A_VALIDER.md) pour la progression
 vers le guidage véritable.
+
+Les dossiers de revue lisibles et les gabarits à compléter sont également
+versionnés dans [relecture/](relecture/README.md). Actualiser les références
+avec la commande `review-pack` ; vérifier les fiches signées avec
+`preflight-protocol` et la couverture avec `protocol-readiness`.

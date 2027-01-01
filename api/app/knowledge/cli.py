@@ -72,6 +72,18 @@ def run() -> None:
     review = sub.add_parser("review", help="Exporte les dossiers de relecture non cliniques")
     review.add_argument("--scenario", choices=SCENARIOS)
     review.add_argument("--drafts", type=Path, default=Path("/data/fiches/brouillons"))
+    pack = sub.add_parser("review-pack", help="Prépare les dossiers et gabarits non exécutables pour le validateur")
+    pack.add_argument("--scenario", choices=SCENARIOS)
+    pack.add_argument("--drafts", type=Path, default=Path("/data/fiches/brouillons"))
+    for name, help_text in (
+        ("protocol-readiness", "Vérifie la couverture des fiches signées sans publication"),
+        ("preflight-protocol", "Contrôle une fiche signée avant publication, en lecture seule"),
+    ):
+        command = sub.add_parser(name, help=help_text)
+        command.add_argument("--directory", type=Path, default=Path("/data/fiches/approuvees"))
+        command.add_argument("--trusted-keys", type=Path, default=Path("/data/config/trusted_reviewers.json"))
+        if name == "preflight-protocol":
+            command.add_argument("file", type=Path)
     sub.add_parser("init")
     sub.add_parser("status")
     sub.add_parser("download-model")
@@ -106,6 +118,16 @@ def run() -> None:
             for collection in (q.KNOWLEDGE, q.PROTOCOLS):
                 q.ensure_collection(db, collection)
                 print(f"Collection prête : {collection}")
+        elif args.command == "review-pack":
+            from app.knowledge.approval_workflow import export_approval_pack
+            print(json.dumps(export_approval_pack(db, args.drafts, args.output / "approval-review",
+                                                  args.scenario), ensure_ascii=False, indent=2))
+        elif args.command == "protocol-readiness":
+            from app.knowledge.approval_workflow import readiness
+            print(json.dumps(readiness(db, args.directory, args.trusted_keys), ensure_ascii=False, indent=2))
+        elif args.command == "preflight-protocol":
+            from app.knowledge.approval_workflow import preflight
+            print(json.dumps(preflight(db, args.file, args.directory, args.trusted_keys), ensure_ascii=False, indent=2))
         elif args.command == "publish-protocol":
             from app.guardrails.protocols import publish
             print("Fiche indexée :", publish(db, args.file, args.directory, args.trusted_keys))
