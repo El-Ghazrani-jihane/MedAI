@@ -8,6 +8,8 @@ import Sidebar, { sidebarLabels } from './Sidebar.jsx'
 import ReportHistory, { ReportIcon, reportHistoryLabels } from './ReportHistory.jsx'
 import { reportFilename, downloadPdf } from './reportFiles.js'
 import { localVoice, localUtterance } from './replyAudio.js'
+import { locateDevice } from './location.js'
+import LocationPanel from './LocationPanel.jsx'
 
 const labels = {
   fr: { title:'Assistance d’urgence', sub:'Prototype académique · aucun diagnostic', call:'Appelez les secours maintenant', loud:'Activez le haut-parleur et suivez le régulateur.', start:'Ouvrir une session', language:'Langue', situation:'Quel type de situation observez-vous ?', input:'Décrivez ce que vous observez…', send:'Envoyer', victim:'Victime', adult:'Adulte', child:'Enfant', baby:'Nourrisson', unknown:'Inconnu', conscious:'Répond ?', breathing:'Respire normalement ?', yes:'Oui', no:'Non', situationNote:'Informations déclarées', save:'Enregistrer', gps:'Ma position GPS', landmark:'Repère ou adresse', report:'Bilan secouriste', finish:'Terminer la session', confirmCall:'Appel effectué', repeat:'Répéter', unavailable:'Service indisponible. Utilisez les numéros ci-dessus.', microphone:'Enregistrer la voix', stop:'Arrêter', voiceNote:'Parlez : la transcription est envoyée au dialogue. Confirmez les observations à la voix ou au clavier.', suggestion:'Scénario proposé — confirmez votre choix', blocked:'Aucun protocole approuvé pour cette situation. Contactez les secours.', callDone:'Appel déclaré', waiting:'Traitement…', situations:['Arrêt cardiaque','Étouffement','Hémorragie','Brûlure','Inconscience','AVC'] },
@@ -63,8 +65,8 @@ function App({initialLearning=false}){
   const [landmark,setLandmark]=useState('')
   const [recording,setRecording]=useState(false)
   const [pendingGps,setPendingGps]=useState(null), [gpsStatus,setGpsStatus]=useState(''), [audioNotice,setAudioNotice]=useState(false)
-  const audioRequest=useRef(null), recordingLock=useRef(false)
-  const local={fr:{listen:'Écouter la réponse',voiceEmpty:'Aucune parole détectée. Réessayez.',gpsWaiting:'Recherche de la position…',gpsDenied:'Position non disponible. Indiquez un repère.',audioFailed:'Appuyez sur Écouter pour entendre la réponse.',voiceStart:'Parler à MedAI',protocolNotice:'Prototype de secours — suivre le régulateur.'},ar:{listen:'استمع للإجابة',voiceEmpty:'لم يتم التعرف على كلام. حاول مجددًا.',gpsWaiting:'جارٍ تحديد الموقع…',gpsDenied:'الموقع غير متاح. اذكر علامة قريبة.',audioFailed:'اضغط للاستماع.',voiceStart:'تحدث إلى MedAI',protocolNotice:'نموذج أولي — اتبع المجيب.'},darija:{listen:'سمع الجواب',voiceEmpty:'ما تسمع حتى كلام. عاود جرب.',gpsWaiting:'كنقلبو على الموقع…',gpsDenied:'الموقع ما متاحش. قول علامة قريبة.',audioFailed:'ضغط باش تسمع الجواب.',voiceStart:'هضر مع MedAI',protocolNotice:'نموذج جامعي — تبع تعليمات المجيب.'}}[lang]
+  const audioRequest=useRef(null), recordingLock=useRef(false), gpsCancel=useRef(null)
+  const local={fr:{listen:'Écouter la réponse',voiceEmpty:'Aucune parole détectée. Réessayez.',audioFailed:'Appuyez sur Écouter pour entendre la réponse.',voiceStart:'Parler à MedAI',protocolNotice:'Prototype de secours — suivre le régulateur.'},ar:{listen:'استمع للإجابة',voiceEmpty:'لم يتم التعرف على كلام. حاول مجددًا.',audioFailed:'اضغط للاستماع.',voiceStart:'تحدث إلى MedAI',protocolNotice:'نموذج أولي — اتبع المجيب.'},darija:{listen:'سمع الجواب',voiceEmpty:'ما تسمع حتى كلام. عاود جرب.',audioFailed:'ضغط باش تسمع الجواب.',voiceStart:'هضر مع MedAI',protocolNotice:'نموذج جامعي — تبع تعليمات المجيب.'}}[lang]
   const recorder=useRef(null), timer=useRef(null), stream=useRef(null)
   const c=careCopy[lang]
   const t={...labels[lang],...conversationLabels[lang],input:c.desc,report:c.report}
@@ -271,11 +273,15 @@ function App({initialLearning=false}){
     await perform(async()=>{const data=await request('/sessions/'+s.session_id+'/position','POST',{...(coords?{latitude:coords.latitude,longitude:coords.longitude,accuracy_m:coords.accuracy}:s.location?.latitude!=null?{latitude:s.location.latitude,longitude:s.location.longitude,accuracy_m:s.location.accuracy_m}:{}),landmark,revision:s.revision});setS(prev=>({...prev,...data}));setReport(null)})
   }
   function locate(id){
-    setGpsStatus(local.gpsWaiting)
-    if(!navigator.geolocation){setGpsStatus(local.gpsDenied);return}
-    navigator.geolocation.getCurrentPosition(p=>setPendingGps({id,coords:p.coords}),()=>setGpsStatus(local.gpsDenied),{enableHighAccuracy:true,timeout:8000,maximumAge:0})
+    gpsCancel.current?.()
+    setPendingGps(null)
+    gpsCancel.current=locateDevice({geolocation:navigator.geolocation,secure:window.isSecureContext,
+      onStatus:setGpsStatus,onPosition:coords=>setPendingGps({id,coords})})
   }
-  useEffect(()=>{setPendingGps(null);setGpsStatus('');if(s?.session_id)locate(s.session_id)},[s?.session_id])
+  useEffect(()=>{
+    setPendingGps(null);setGpsStatus('');if(s?.session_id)locate(s.session_id)
+    return ()=>gpsCancel.current?.()
+  },[s?.session_id])
   useEffect(()=>{
     if(!s||!pendingGps||pendingGps.id!==s.session_id||busy||recording||recordingLock.current||sending.current)return
     setPendingGps(null);setGpsStatus('');savePosition(pendingGps.coords)
@@ -364,7 +370,7 @@ function App({initialLearning=false}){
       </section>
       <aside className="session-sidebar" aria-label={t.actions}>
       <section className="panel"><h2>{t.situationNote}</h2><div className="subject-card"><span>{c.subject}</span><strong>{c[s.subject]||c.unknown}</strong>{!s.subject_confirmation&&<details><summary>{c.editSubject}</summary><div className="subject-controls">{["self","other","unknown"].map(role=><button type="button" key={role} className="secondary" disabled={busy||recording||s.subject===role} onClick={()=>chooseSubject(role)}>{c[role]}</button>)}</div></details>}</div><div className="fields"><label>{c.age}<select value={obs.victim} onChange={e=>setObs({...obs,victim:e.target.value})}>{[['inconnu',t.unknown],['adulte',t.adult],['enfant',t.child],...(s.subject==='self'?[]:[['nourrisson',t.baby]])].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>{[...(s.subject==='other'?[['consciousness',t.conscious]]:[]),['breathing_normal',s.subject==='self'?c.selfBreathing:t.breathing]].map(([key,label])=><label key={key}>{label}<select value={obs[key]} onChange={e=>setObs({...obs,[key]:e.target.value})}><option value="inconnu">{t.unknown}</option><option value="oui">{t.yes}</option><option value="non">{t.no}</option></select></label>)}</div><label>{t.input}<input value={obs.circumstances} maxLength={250} onChange={e=>setObs({...obs,circumstances:e.target.value})}/></label><button className="secondary" disabled={busy||recording} onClick={saveObs}>{t.save}</button></section>
-      <section className="panel"><div className="panel-top"><h2>{t.gps}</h2><button className="secondary" disabled={busy||recording} onClick={gps}>{voiceCopy.locate}</button></div>{s.location&&<p className="position">{s.location.latitude!=null?Number(s.location.latitude).toFixed(5)+', '+Number(s.location.longitude).toFixed(5):''} {s.location.landmark}</p>}{gpsStatus&&<small className="muted" role="status">{gpsStatus}</small>}<form className="position-form" onSubmit={e=>{e.preventDefault();savePosition()}}><input aria-label={t.landmark} placeholder={t.landmark} value={landmark} maxLength={250} onChange={e=>setLandmark(e.target.value)}/><button className="secondary" disabled={busy||recording||!landmark.trim()}>{t.save}</button></form></section>
+      <LocationPanel key={s.session_id} lang={lang} t={t} locateLabel={voiceCopy.locate} location={s.location} landmark={landmark} onLandmark={setLandmark} onSave={()=>savePosition()} onLocate={gps} status={gpsStatus} disabled={busy||recording}/>
       <section className="panel report-panel" aria-label={c.report}>
         <div className="report-heading"><img src="/medai-192.png" alt="" className="report-logo"/><h2>{c.report}</h2></div>
         <p className="muted">{c.reportInfo}</p>

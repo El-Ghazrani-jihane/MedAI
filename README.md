@@ -17,7 +17,7 @@ Le projet est un prototype académique. Il ne pose pas de diagnostic, ne prescri
 - Chat en français, arabe standard et darija, par texte ou par voix.
 - Classification de six situations d'urgence possibles : arrêt cardiaque, étouffement, hémorragie, brûlure, perte de conscience et AVC.
 - Accès aux numéros d'urgence et dialogue adapté au scénario, pour soi-même ou pour un témoin.
-- Géolocalisation avec l'autorisation de l'utilisateur, ou saisie d'un repère.
+- Géolocalisation avec l'autorisation de l'utilisateur, précision estimée et saisie d'un repère en secours. Carte OpenStreetMap facultative, affichée uniquement après accord de l'utilisateur.
 - Génération, téléchargement et consultation du bilan PDF.
 - Mode invité ou compte personnel avec historique privé des conversations et des bilans.
 - Transcription vocale locale et choix entre réponse écrite ou vocale.
@@ -39,7 +39,8 @@ Le projet est un prototype académique. Il ne pose pas de diagnostic, ne prescri
 | PostgreSQL | Comptes et historique persistant |
 | Faster-Whisper | Reconnaissance vocale (ASR) |
 | eSpeak NG | Synthèse vocale locale de secours (TTS) |
-| Geolocation API | Position géographique via le navigateur |
+| Geolocation API | Position géographique via le navigateur | 
+| OpenStreetMap (facultatif) | Affichage cartographique et recherche explicite d'un repère |
 | Docker Compose | Déploiement local des services |
 
 ## Fonctionnement
@@ -63,7 +64,7 @@ La chaîne documentaire prépare les PDF de l’ERC, du CICR et de l’IFRC : ex
 
 ## Sécurité et limites
 
-- Inférence et données traitées localement ; services isolés par les réseaux Docker.
+- Inférence et données traitées localement ; services isolés par les réseaux Docker. La carte externe est désactivée par défaut. L'utilisateur peut choisir de transmettre les coordonnées affichées ou un repère à OpenStreetMap ; Internet est alors requis. Le bilan et le dialogue restent locaux.
 - Le LLM sert à comprendre les messages, pas à improviser des consignes médicales.
 - Validation des entrées, vérification de l'applicabilité et de la signature des fiches, arrêt du guidage en cas de doute.
 - Protection des comptes et des archives, avec contrôle d'accès par utilisateur.
