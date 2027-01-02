@@ -1,4 +1,10 @@
-# First Aid AI Assistant
+# MedAI — Assistant intelligent de premiers secours
+
+**Projet académique — ENSA Tanger (GINF3), 2026–2027**
+
+## Équipe du projet
+- Jihane El Ghazrani
+- Tasnim Chaoui
 
 ## Description
 Développement d'un chatbot agentique de TALN dédié aux premiers secours et à l'assistance pré-hospitalière.
@@ -19,10 +25,6 @@ Le système repose sur une architecture déterministe et sécurisée (Guardrails
 - **Vector Database :** Qdrant.
 - **Sécurité :** Guardrails, Pydantic, Presidio.
 - **Déploiement :** Docker, Docker Compose, Caddy.
-
-## Équipe du projet
-- Tasnim Chaoui
-- Jihane El Ghazrani
 
 ## Sprint 2 — Qdrant
 Voir [QDRANT_SPRINT2.md](QDRANT_SPRINT2.md) pour la procédure locale d’ingestion et de recherche hybride.
