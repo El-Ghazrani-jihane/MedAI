@@ -1,160 +1,120 @@
-# First Aid AI Assistant
+# MedAI — Assistant intelligent de premiers secours
 
-## Description
-Développement d'un chatbot agentique de TALN dédié aux premiers secours et à l'assistance pré-hospitalière.
+**Projet académique | ENSA Tanger · GINF3 · 2026–2027**
 
-Le système repose sur une architecture déterministe et sécurisée (Guardrails), où le LLM assure uniquement la compréhension du langage naturel, tandis que les consignes médicales proviennent exclusivement d'une base de protocoles validés (Croix-Rouge, Croissant-Rouge, ERC), sans génération médicale libre.
+**Équipe : Jihane El Ghazrani et Tasnim Chaoui**
 
-## Fonctionnalités
-- Détection et classification des situations d'urgence.
-- Assistance guidée étape par étape selon des protocoles validés.
-- Interface vocale et multilingue (Français, Arabe, Darija).
-- Géolocalisation pour faciliter l'intervention des secours.
-- Génération d'un bilan secouriste pour la transmission aux équipes médicales.
-- Conversation texte/voix sans inscription ; compte facultatif et historique privé sur consentement.
+## Présentation du projet
 
-## Stack technique
-- **Backend :** Python, FastAPI, LangGraph.
-- **IA / NLP :** LLM, RAG, Whisper, Ollama.
-- **Vector Database :** Qdrant.
-- **Sécurité :** Guardrails, Pydantic, Presidio.
-- **Déploiement :** Docker, Docker Compose, Caddy.
+MedAI est un chatbot multilingue d'aide aux premiers secours et à l'assistance pré-hospitalière. Il permet à une personne en difficulté ou à un témoin de décrire une situation, de répondre à des questions adaptées et de préparer un bilan à transmettre aux secours.
 
-## Équipe du projet
-- Tasnim Chaoui
-- Jihane El Ghazrani
+**Principe :** l'IA comprend, le système vérifie et seul un protocole validé peut déterminer les gestes à effectuer.
 
-## Sprint 2 — Qdrant
-Voir [QDRANT_SPRINT2.md](QDRANT_SPRINT2.md) pour la procédure locale d’ingestion et de recherche hybride.
+Le projet est un prototype académique. Il ne pose pas de diagnostic, ne prescrit pas de médicaments et ne remplace pas les secours. Le mécanisme de guidage médical est prévu, mais reste verrouillé tant qu'aucune fiche applicable n'a été approuvée.
 
-## MedAI 2.2 — accès compte et latence
+## Fonctionnalités de la version finale
 
-Voir [CHAT_RAPIDE.md](CHAT_RAPIDE.md) pour la mise à jour ciblée sans réindexation, les accès visibles et les réglages du moteur local.
+- Chat en français, arabe standard et darija, par texte ou par voix.
+- Classification de six situations d'urgence possibles : arrêt cardiaque, étouffement, hémorragie, brûlure, perte de conscience et AVC.
+- Accès aux numéros d'urgence et dialogue adapté au scénario, pour soi-même ou pour un témoin.
+- Géolocalisation avec l'autorisation de l'utilisateur, ou saisie d'un repère.
+- Génération, téléchargement et consultation du bilan PDF.
+- Mode invité ou compte personnel avec historique privé des conversations et des bilans.
+- Transcription vocale locale et choix entre réponse écrite ou vocale.
+- Simulations pédagogiques de premiers secours et informations générales de santé sourcées, distinctes du chat d'urgence.
 
-## Agent LangGraph — prototype académique
+## Architecture et technologies
 
-Voir [AGENT_MEDAI.md](AGENT_MEDAI.md) pour les commandes de démarrage, l'architecture, les tests, l'intégration Qdrant/Ollama, le mode dégradé et la procédure de revue par expert. **Le projet ne contient aucune fiche clinique approuvée et n'est pas destiné à un usage réel en situation d'urgence.**
+| Technologie | Rôle |
+|---|---|
+| React et Vite | Interface web |
+| Caddy | Reverse proxy |
+| FastAPI, Python et Pydantic | API REST et validation des données |
+| LangGraph | Orchestration du dialogue par états |
+| Ollama et Qwen2.5:3b | Classification locale en complément des règles TALN |
+| PyMuPDF | Extraction du contenu des PDF |
+| BGE-M3 | Vectorisation multilingue des textes |
+| Qdrant | Stockage vectoriel et recherche hybride |
+| Redis | Mémoire temporaire des sessions |
+| PostgreSQL | Comptes et historique persistant |
+| Faster-Whisper | Reconnaissance vocale (ASR) |
+| eSpeak NG | Synthèse vocale locale de secours (TTS) |
+| Geolocation API | Position géographique via le navigateur |
+| Docker Compose | Déploiement local des services |
 
-## Mise en service locale complète (Windows)
+## Fonctionnement
 
-Après mise à jour de la branche `feature/qdrant`, depuis la racine du projet
-(avec Docker Desktop démarré et le fichier `.env` local existant) :
+1. L'utilisateur décrit la situation par écrit ou par la voix (Whisper transcrit l'audio).
+2. Les règles TALN identifient les observations et l'intention ; Qwen est sollicité si nécessaire.
+3. LangGraph contrôle les étapes du dialogue et pose les questions adaptées. Redis conserve l'état de la session.
+4. La base documentaire Qdrant aide à retrouver les sources de référence. Les gestes opérationnels nécessitent une fiche vérifiée et signée.
+5. Le système prépare un bilan des informations déclarées, exportable en PDF.
+
+La chaîne documentaire prépare les PDF de l’ERC, du CICR et de l’IFRC : extraction, découpage, vectorisation et indexation. La recherche combine le sens des textes et les mots-clés. La couverture du corpus dépend du résultat de l’indexation, consultable dans l’audit documentaire.
+
+## Méthodologie par sprints
+
+| Sprint | Travail |
+|---|---|
+| Sprint 0 | Analyse des besoins et conception de l'architecture |
+| Sprint 1 | Mise en place de Docker, API et bases de données |
+| Sprint 2 | Préparation, vectorisation et indexation des documents dans Qdrant |
+| Sprint 3 | Développement de l'agent, interface, voix, comptes, bilans et tests |
+
+## Sécurité et limites
+
+- Inférence et données traitées localement ; services isolés par les réseaux Docker.
+- Le LLM sert à comprendre les messages, pas à improviser des consignes médicales.
+- Validation des entrées, vérification de l'applicabilité et de la signature des fiches, arrêt du guidage en cas de doute.
+- Protection des comptes et des archives, avec contrôle d'accès par utilisateur.
+- Les tests de classification, dialogue et sécurité sont techniques. Une validation par des professionnels reste nécessaire avant tout usage clinique.
+
+## Organisation du dépôt
+
+Les branches conservent les différentes étapes du développement : `main`, `feature/qdrant` et `agentAi`. Ce README décrit la version complète issue de `agentAi`, et non les fonctionnalités disponibles à chaque sprint.
+
+## Installation et lancement
+
+Prérequis : Git, Docker Desktop et PowerShell sous Windows.
+
+```powershell
+git clone --branch agentAi https://github.com/El-Ghazrani-jihane/MedAI.git
+cd MedAI
+Copy-Item .env.example .env
+```
+
+Configurer le mot de passe PostgreSQL dans le fichier `.env` local avant de lancer l'installation.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\setup-medai.ps1
 ```
 
-Le script initialise et enrichit Qdrant sans recalculer les vecteurs existants,
-installe les modèles locaux Qwen2.5 3B et Whisper small, reconstruit les services,
-vérifie/remplace la source IFRC si nécessaire, indexe uniquement les nouveaux
-blocs, prépare les dossiers de revue et exécute les tests. Le téléchargement et
-la vectorisation du nouveau PDF IFRC peuvent prendre longtemps sur CPU. Le
-script est relançable et ne supprime aucun volume. Il modifie uniquement les
-quatre paramètres locaux `OLLAMA_MODEL`, `OLLAMA_TIMEOUT_SECONDS`,
-`WITH_ASR` et `ASR_ENABLED` dans le fichier `.env`.
-Pour une mise à jour rapide de l'interface et du catalogue sans téléchargement :
+Le premier démarrage télécharge les modèles locaux et prépare le corpus documentaire ; il peut prendre du temps. Pour une installation sans la source IFRC, utiliser l'option `-SkipIFRC`. Pour un environnement déjà configuré, les options `-SkipIFRC -SkipModels` évitent ces téléchargements. Ne pas remplacer le fichier `.env` ni supprimer les volumes existants lors d'une mise à jour.
+
+| Service | Adresse locale |
+|---|---|
+| Application | http://127.0.0.1:5173/ |
+| Documentation API | http://127.0.0.1:8000/docs |
+| Qdrant | http://127.0.0.1:6333/dashboard |
+| État des services | http://127.0.0.1:5173/v1/health |
+
+## Vérification
+
+Une fois les services démarrés :
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\setup-medai.ps1 -SkipIFRC -SkipModels
-```
-
-- Chat : http://localhost:5173
-- Santé technique : http://localhost:5173/v1/health
-- Qdrant : http://localhost:6333/dashboard
-- Audit documentaire : `data/knowledge/audit.json`
-
-Voir [CHAT_COMPTES.md](CHAT_COMPTES.md) pour la mise à jour rapide et les comptes.
-
-En mode invité, le dialogue conserve les bulles dans la mémoire de l'onglet jusqu'à fermeture
-de la session ou rechargement de la page. Les réponses structurées du bilan
-sont conservées temporairement dans Redis (TTL 30 min). En français, arabe et
-darija, le classifieur propose une situation, l'utilisateur la confirme, puis
-le graphe recueille les observations déclarées quand aucune fiche applicable
-n'est active. Il n'utilise jamais le modèle pour produire des gestes médicaux.
-La synthèse de fin est déterministe. Les anciens gestes, lorsqu'une fiche
-signée existe, sont repliés dans l'historique et ne sont pas des consignes
-actuelles. Avec un compte et un consentement explicite à l'archivage, les échanges non cliniques peuvent être conservés dans PostgreSQL. Aucune certification clinique n'est fournie par l'installation.
-
-
-### Vérifier rapidement les accès depuis Windows
-
-Après avoir récupéré cette version, pour reconstruire l'interface et l'API
-sans télécharger de modèles ni réindexer les documents :
-
-```powershell
-docker compose up -d --build api frontend proxy
-docker compose ps
-Invoke-RestMethod http://127.0.0.1:8000/health
-Invoke-RestMethod http://127.0.0.1:6333/collections
-Invoke-RestMethod http://127.0.0.1:5173/v1/health
-```
-
-Le proxy expose 8000 (FastAPI) et 6333 (Qdrant) sur la boucle locale
-Windows uniquement. API et Qdrant demeurent sur des réseaux Docker internes.
-Ouvrir les URL dans le navigateur du poste exécutant Docker, de préférence
-avec l'adresse IPv4 `127.0.0.1`. Les volumes nommés sont conservés.
-Ne pas utiliser `docker compose down -v` pour dépanner les accès.
-
-
-La mise en service utilise des modules Python intégrés aux images pour les
-sondes Qdrant, BGE-M3 et Whisper. Elle n'envoie plus de code Python (ou de
-guillemets imbriqués) au Docker CLI via PowerShell, y compris sous Windows
-PowerShell 5.1. Elle attend explicitement les services locaux avant le test
-conversationnel. Avec `-SkipIFRC`, seuls les modèles et le corpus déjà
-indexé sont préparés ; les téléchargements et builds de modèles peuvent
-être repris en relançant la même commande.
-
-
-### Reprise après un conflit Windows sur le port 5432
-
-PostgreSQL n'est plus publié sur l'hôte Windows : l'API utilise
-`postgres:5432` sur `medai_network` et attend que sa base soit prête.
-Une autre installation PostgreSQL sur le PC peut donc rester en service.
-Le volume `postgres_data` et tous les volumes Qdrant/modèles sont conservés.
-
-Si les téléchargements Qwen et Whisper sont déjà terminés et que le
-démarrage s'est arrêté sur un conflit de publication du port 5432, il
-suffit de mettre à jour le dépôt puis de reprendre avec les images déjà construites, sans retéléchargement :
-
-```powershell
-docker compose --profile llm up -d --no-build --pull never
 powershell -ExecutionPolicy Bypass -File .\scripts\verify-medai.ps1 -AvecModeles
+powershell -ExecutionPolicy Bypass -File .\scripts\test-scenarios.ps1
 ```
 
-La vérification inclut désormais la connexion PostgreSQL réelle via
-`http://127.0.0.1:8000/health/postgres`. Ne pas supprimer les volumes ni
-arrêter les autres installations PostgreSQL de Windows.
+Ces tests permettent de vérifier les services et les six parcours conversationnels fictifs. Ils ne constituent pas une certification médicale.
 
+## Documentation technique
 
-### Reprise après une incompatibilité PyAV / Faster-Whisper
+Les procédures détaillées sont accessibles dans la branche [agentAi](https://github.com/El-Ghazrani-jihane/MedAI/tree/agentAi) :
 
-Faster-Whisper 1.2.1 utilise l'ancien argument `metadata_errors` de PyAV.
-La version 19 de PyAV l'a supprimé. L'image API épingle désormais
-Faster-Whisper 1.2.1 et PyAV 18.0.0 ; le build vérifie le décodage réel d'un
-WAV synthétique avant tout chargement du modèle.
-
-Si les poids Qwen/Whisper sont déjà présents, reconstruire uniquement l'API :
-
-```powershell
-docker compose build api
-docker compose --profile llm up -d --no-build --pull never api
-powershell -ExecutionPolicy Bypass -File .\scripts\verify-medai.ps1 -AvecModeles
-```
-
-Les poids et les points Qdrant restent dans les volumes existants.
-Le test audio synthétique ne valide pas la précision de transcription.
-
-
-### Correction de la pagination IFRC
-
-L'édition officielle de 594 pages a été téléchargée et contrôlée : la page
-physique 158 termine le chapitre sur l'inconscience, et le chapitre
-adolescent/adulte sur l'arrêt cardiaque commence à la page 159, malgré le
-sommaire. Le catalogue `s2-review-3` corrige les plages et vérifie
-l'empreinte SHA-256 de l'édition exacte. Les contrôles de décodage et de
-pagination restent actifs. Relancer le script avec `-SkipModels` pour
-récupérer et indexer le PDF, sans recalculer les embeddings déjà compatibles.
-
-Extraction vérifiée localement sur ce fichier avec PyMuPDF 1.26.6 :
-594 pages, 1 326 blocs documentaires, zéro erreur de lecture. Le total
-attendu avec les 472 blocs existants est de 1 798 points après indexation.
+- [Base documentaire et Qdrant](https://github.com/El-Ghazrani-jihane/MedAI/blob/agentAi/QDRANT_SPRINT2.md)
+- [Agent conversationnel](https://github.com/El-Ghazrani-jihane/MedAI/blob/agentAi/AGENT_MEDAI.md)
+- [Scénarios et tests](https://github.com/El-Ghazrani-jihane/MedAI/blob/agentAi/SCENARIOS_MEDAI.md)
+- [Simulations pédagogiques](https://github.com/El-Ghazrani-jihane/MedAI/blob/agentAi/FORMATION_MEDAI.md)
+- [Bilans PDF](https://github.com/El-Ghazrani-jihane/MedAI/blob/agentAi/MEDAI_BILAN.md)
